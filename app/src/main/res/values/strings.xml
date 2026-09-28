@@ -125,10 +125,6 @@
     <string name="incall_answer">Annehmen</string>
     <string name="incall_decline">Ablehnen</string>
     <string name="incall_hangup">Auflegen</string>
-    <plurals name="incall_more_calls">
-        <item quantity="one">+ %1$d weiterer Anruf</item>
-        <item quantity="other">+ %1$d weitere Anrufe</item>
-    </plurals>
     <string name="incall_verification_passed">Nummer vom Netz bestätigt</string>
     <string name="incall_verification_failed">Achtung: Nummer möglicherweise gefälscht</string>
     <string name="incall_name_suspicious">Achtung: Name enthält ähnlich aussehende Zeichen</string>
@@ -144,6 +140,19 @@
     <string name="incall_postdial_title">Weitere Ziffern senden?</string>
     <string name="incall_postdial_body">Die Nummer enthält eine Wartepause. Danach werden gesendet: %1$s</string>
     <string name="incall_postdial_send">Senden</string>
+    <string name="incall_conference">Konferenz (%1$d)</string>
+    <string name="incall_cross_sim">Über die andere SIM</string>
+    <string name="incall_waiting_hint">Anklopfen – Annehmen hält das laufende Gespräch</string>
+    <string name="incall_end_and_answer">Laufendes Gespräch beenden und annehmen</string>
+    <string name="incall_add_call">Hinzufügen</string>
+    <string name="incall_swap">Wechseln</string>
+    <string name="incall_merge">Zusammen</string>
+    <string name="incall_manage_conference">Konferenz</string>
+    <string name="incall_private">Privat</string>
+    <string name="incall_transfer">Weiterleiten</string>
+    <string name="incall_transfer_number">Nummer</string>
+    <string name="incall_transfer_confirm">Weiterleiten</string>
+    <string name="incall_transfer_to_call">An %1$s übergeben</string>
     <string name="incall_select_sim">Mit welcher SIM anrufen?</string>
     <string name="incall_sim_remember">Als Standard merken</string>
     <string name="incall_sim_suggested">Vorgeschlagen</string>

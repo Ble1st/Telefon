@@ -135,6 +135,34 @@ class CallUiTest {
     }
 
     @Test
+    fun conferenceCapabilitiesMatchSdk() {
+        val D = Call.Details::class.java
+        fun cap(name: String) = D.getField(name).getInt(null)
+        val all = listOf(
+            "CAPABILITY_MERGE_CONFERENCE", "CAPABILITY_SWAP_CONFERENCE", "CAPABILITY_MANAGE_CONFERENCE",
+            "CAPABILITY_SEPARATE_FROM_CONFERENCE", "CAPABILITY_DISCONNECT_FROM_CONFERENCE",
+        ).fold(0) { acc, n -> acc or cap(n) }
+        val ui = CallUi.from(raw(caps = all).copy(properties = Call.Details.PROPERTY_CONFERENCE or Call.Details.PROPERTY_CROSS_SIM))
+        assertTrue(ui.canMerge && ui.canSwap && ui.canManageConference && ui.canSeparate && ui.canDisconnectFromConference)
+        assertTrue(ui.isConference)
+        assertTrue(ui.isCrossSim)
+        // Weiterleiten ist ein anderes Bit (im SDK versteckt) und darf nicht mitgesetzt sein.
+        assertFalse(ui.canTransfer || ui.canTransferConsultative)
+        val none = CallUi.from(raw())
+        assertFalse(none.canMerge || none.canSwap || none.isConference || none.isCrossSim)
+    }
+
+    @Test
+    fun conferenceRelationsArePassedThrough() {
+        val child = CallUi.from(raw().copy(parentId = "TC@9"))
+        assertTrue(child.isConferenceChild)
+        val parent = CallUi.from(raw().copy(childIds = listOf("TC@2", "TC@3"), conferenceableIds = listOf("TC@4")))
+        assertFalse(parent.isConferenceChild)
+        assertEquals(listOf("TC@2", "TC@3"), parent.childIds)
+        assertEquals(listOf("TC@4"), parent.conferenceableIds)
+    }
+
+    @Test
     fun handleUriOnlyForVisibleTelNumbers() {
         assertEquals("tel:+491701234567", CallUi.from(raw()).handleUri)
         assertNull(CallUi.from(raw(presentation = TelecomManager.PRESENTATION_RESTRICTED)).handleUri)

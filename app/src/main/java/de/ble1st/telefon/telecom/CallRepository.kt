@@ -1,6 +1,8 @@
 package de.ble1st.telefon.telecom
 
 import android.content.Context
+import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.OutcomeReceiver
@@ -10,6 +12,7 @@ import android.telecom.CallEndpointException
 import android.telecom.InCallService
 import android.telecom.PhoneAccountHandle
 import android.telecom.VideoProfile
+import androidx.annotation.RequiresApi
 import de.ble1st.telefon.log.TLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -130,6 +133,73 @@ object CallRepository {
 
     fun unhold(id: String) = command("unhold", id) { it.unhold() }
 
+    // --- Mehrere Anrufe (Phase 5) ---------------------------------------------------------------
+
+    /**
+     * Anklopfen: aktiven Anruf beenden, dann den klingelnden annehmen. Nur Annehmen würde den
+     * aktiven halten (das macht Telecom selbst).
+     */
+    fun endActiveAndAnswer(ringingId: String) {
+        checkMain()
+        val active = telecomCalls.filter { (id, c) -> id != ringingId && c.parent == null && c.details.state == Call.STATE_ACTIVE }
+        TLog.i(TAG, "Beenden und annehmen: beende ${active.keys}, nehme $ringingId an")
+        active.keys.forEach { disconnect(it) }
+        answer(ringingId)
+    }
+
+    /**
+     * Wechseln: Konferenz mit Netz-Tausch → `swapConference`; sonst den gehaltenen fortsetzen –
+     * Telecom hält dabei den aktiven automatisch.
+     */
+    fun swap(activeId: String, heldId: String) {
+        val active = telecomCalls[activeId]
+        if (active != null && active.details.can(Call.Details.CAPABILITY_SWAP_CONFERENCE)) {
+            command("swapConference", activeId) { it.swapConference() }
+        } else {
+            TLog.i(TAG, "Wechseln: $activeId → gehalten, $heldId → aktiv")
+            unhold(heldId)
+        }
+    }
+
+    /** Zusammenführen: bevorzugt `conference(other)`, sonst `mergeConference()` des Netzes. */
+    fun merge(id: String, otherId: String?) {
+        checkMain()
+        val other = otherId?.let { telecomCalls[it] }
+        val call = telecomCalls[id]
+        if (call != null && other != null && other in call.conferenceableCalls) {
+            command("conference(mit $otherId)", id) { it.conference(other) }
+        } else {
+            command("mergeConference", id) { it.mergeConference() }
+        }
+    }
+
+    fun splitFromConference(id: String) = command("splitFromConference", id) { it.splitFromConference() }
+
+    /** Blind weiterleiten an eine Nummer (API 37). Die Nummer wird nicht geloggt. */
+    fun transfer(id: String, number: String) {
+        if (Build.VERSION.SDK_INT < TRANSFER_API) {
+            TLog.w(TAG, "Weiterleiten erst ab API $TRANSFER_API")
+            return
+        }
+        command("transfer(blind)", id) { transferApi37(it, Uri.fromParts("tel", number, null)) }
+    }
+
+    /** Verbindet [id] mit dem anderen laufenden Anruf [toId] und steigt selbst aus (API 37). */
+    fun transferTo(id: String, toId: String) {
+        val target = telecomCalls[toId]
+        if (Build.VERSION.SDK_INT < TRANSFER_API || target == null) {
+            TLog.w(TAG, "Weiterleiten an $toId nicht möglich (API ${Build.VERSION.SDK_INT}, Ziel bekannt=${target != null})")
+            return
+        }
+        command("transfer(an $toId)", id) { transferApi37(it, target) }
+    }
+
+    @RequiresApi(TRANSFER_API)
+    private fun transferApi37(call: Call, target: Uri) = call.transfer(target, false)
+
+    @RequiresApi(TRANSFER_API)
+    private fun transferApi37(call: Call, target: Call) = call.transfer(target)
+
     /** DTMF: Ton läuft, bis [stopDtmf] kommt (Taste gedrückt halten = langer Ton). */
     fun playDtmf(id: String, digit: Char) {
         if (digit !in DTMF_CHARS) {
@@ -205,7 +275,7 @@ object CallRepository {
 
     private fun publish() {
         _calls.value = telecomCalls.map { (id, call) ->
-            CallUi.from(CallDescriber.raw(call.details)).copy(postDialWait = postDialWaits[id])
+            CallUi.from(CallDescriber.raw(call.details, call)).copy(postDialWait = postDialWaits[id])
         }
     }
 
@@ -216,6 +286,9 @@ object CallRepository {
     }
 
     private val DTMF_CHARS = "0123456789*#ABCD".toSet()
+
+    /** `Call.transfer` gibt es erst ab API 37 (Flagged API „explicit call transfer“). */
+    private const val TRANSFER_API = 37
 
     /** Protokolliert jeden Callback; Details nur, wenn sich die Beschreibung geändert hat. */
     private class LoggingCallback(private val id: String) : Call.Callback() {
@@ -244,14 +317,20 @@ object CallRepository {
         override fun onConnectionEvent(call: Call, event: String, extras: android.os.Bundle?) =
             TLog.i(TAG, "id=$id onConnectionEvent $event extras=${CallDescriber.keys(extras)}")
 
-        override fun onChildrenChanged(call: Call, children: MutableList<Call>) =
+        override fun onChildrenChanged(call: Call, children: MutableList<Call>) {
             TLog.i(TAG, "id=$id onChildrenChanged → ${children.map { it.details.id }}")
+            publish()
+        }
 
-        override fun onParentChanged(call: Call, parent: Call?) =
+        override fun onParentChanged(call: Call, parent: Call?) {
             TLog.i(TAG, "id=$id onParentChanged → ${parent?.details?.id}")
+            publish()
+        }
 
-        override fun onConferenceableCallsChanged(call: Call, conferenceableCalls: MutableList<Call>) =
+        override fun onConferenceableCallsChanged(call: Call, conferenceableCalls: MutableList<Call>) {
             TLog.d(TAG, "id=$id onConferenceableCallsChanged → ${conferenceableCalls.map { it.details.id }}")
+            publish()
+        }
 
         override fun onVideoCallChanged(call: Call, videoCall: InCallService.VideoCall?) =
             TLog.i(TAG, "id=$id onVideoCallChanged → ${videoCall != null}")

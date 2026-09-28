@@ -301,14 +301,36 @@ app/src/main/java/de/ble1st/telefon/
 | 15 | Tab Favoriten | Kacheln + „Häufig“ (letzte 30 Tage), Häufig antippen ruft an | `Häufig: … Nummern` |
 | 16 | Kontakte-Berechtigung in den Einstellungen entziehen, App öffnen | Hinweis + Knopf „Einrichtung“ statt Absturz | – |
 
-### Phase 5 – Mehrere Anrufe
+### Phase 5 – Mehrere Anrufe — 🔧 umgesetzt 2026-09-28, am Gerät noch nicht getestet
 - **Anklopfen:** Annehmen und Halten bzw. Annehmen und Beenden, Ablehnen.
 - **Wechseln** (`swapConference` bzw. `hold`/`unhold`), **Zusammenführen** (`conference`/`mergeConference`), **Konferenz verwalten** (`getChildren`, `splitFromConference`, einzelne Teilnehmer trennen), **Anruf hinzufügen** (`canAddCall`/`onCanAddCallChanged`).
 - Anrufe auf beiden SIMs gleichzeitig (`PROPERTY_CROSS_SIM`) sichtbar machen.
 - **Weiterleiten:** erst ab API 37 (`Call.transfer`, `CAPABILITY_TRANSFER`). Wir bauen es mit Prüfung der Version, auf Android 15/16 ist es ausgeblendet.
 - Externe Anrufe (`INCLUDE_EXTERNAL_CALLS`, `pullExternalCall`) bleiben optional und hinter einem Schalter.
 
-**Testkarte:** Zwei Anrufer nacheinander, Anklopfen, Wechseln, Konferenz, einen Teilnehmer trennen. Log: Parent/Children und Capabilities bei jedem Schritt.
+**Umgesetzt 2026-09-28 (Abweichungen fett):**
+- `CallUi`/`RawCall`: Eltern/Kinder/zusammenführbare Anrufe, Konferenz- und Cross-SIM-Property, Fähigkeiten Merge/Swap/Verwalten/Trennen/Einzeln-Auflegen (Werte per Test gegen android.jar). `CallRepository` veröffentlicht jetzt auch bei `onChildrenChanged`/`onParentChanged`/`onConferenceableCallsChanged`.
+- **Anklopfen:** Hinweis „Annehmen hält das laufende Gespräch“, Annehmen (Telecom hält selbst), Ablehnen, „Laufendes Gespräch beenden und annehmen“ (`endActiveAndAnswer`); bei gesperrtem Gerät Wischen + Text-Knopf. Anklopfton im Hörer kommt aus Phase 2.
+- **Leiste der übrigen Anrufe** oben (Name, Zustand); gehaltenen antippen = wechseln. Konferenz-Teilnehmer erscheinen nicht als eigene Anrufe, auch nicht in der Benachrichtigung.
+- **Wechseln:** `swapConference`, wenn das Netz es für die Konferenz anbietet, sonst `unhold` des gehaltenen (Telecom hält den aktiven). **Zusammenführen:** `conference(other)`, wenn der andere als zusammenführbar gemeldet ist, sonst `mergeConference`. **Konferenz verwalten:** Bottom-Sheet mit „Privat“ (`splitFromConference`) und Einzel-Auflegen, je nach Fähigkeit.
+- **Hinzufügen** (nur bei `canAddCall`): öffnet die Wähltastatur; Telecom hält den laufenden Anruf beim Wählen.
+- **Weiterleiten** (blind an Nummer oder an den anderen Anruf): nur ab API 37 und nur, wenn `CAPABILITY_TRANSFER(_CONSULTATIVE)` gesetzt ist – **diese Fähigkeiten sind in `Call.Details` `@hide`**, die Werte stammen aus `Call.java` (API 37). Auf Android 15/16 unsichtbar.
+- **Externe Anrufe (`INCLUDE_EXTERNAL_CALLS`) nicht umgesetzt** – optional laut Plan, ohne Testmöglichkeit.
+
+**Testkarte Phase 5** (Zweit- und Drittgerät nötig; Konferenz hängt vom Netz ab):
+| # | Aktion | Erwartet | Log |
+|---|---|---|---|
+| 1 | Gespräch mit B, C ruft an | Anklopfton im Hörer, Bildschirm „Anklopfen …“ mit Annehmen/Ablehnen/„beenden und annehmen“ | `Anklopfen id=…`, `state=RINGING` für C |
+| 2 | Annehmen | C aktiv, B oben in der Leiste „Gehalten“ | `Befehl answer`, B `onStateChanged → HOLDING` |
+| 3 | Leiste (B) antippen | B aktiv, C gehalten | `Leiste: wechsle zu …`, `Befehl unhold` |
+| 4 | Wechseln-Knopf | wieder zurück | `Wechseln: … → gehalten` |
+| 5 | Zusammen | Titel „Konferenz (2)“, Leiste leer | `conference(mit …)` oder `mergeConference`, `onChildrenChanged → [.., ..]`, `onParentChanged` |
+| 6 | Konferenz → Teilnehmer „Privat“ bzw. Auflegen (falls angeboten) | Teilnehmer getrennt bzw. beendet | `splitFromConference` / `Befehl disconnect` |
+| 7 | Gespräch mit B, C ruft an, „Laufendes Gespräch beenden und annehmen“ | B beendet, C aktiv | `Beenden und annehmen: beende [..], nehme .. an` |
+| 8 | Gespräch mit B, C ruft an, Ablehnen | C abgewiesen, B läuft weiter | `Befehl reject` |
+| 9 | Im Gespräch „Hinzufügen“ → Nummer C wählen | B gehalten, C wird angerufen, danach wie 3–5 | `Anruf hinzufügen → Wähltastatur`, `placeCall` |
+| 10 | Dual-SIM: Gespräch auf SIM 1, Anruf auf SIM 2 | Anklopfen funktioniert (je nach Gerät), ggf. „Über die andere SIM“ | `PROPERTY_CROSS_SIM` in den Properties |
+| 11 | Konferenz, Home drücken | Benachrichtigung zeigt „Konferenz (2)“ | `Benachrichtigung laufend` |
 
 ### Phase 6 – Sperren, Screening, SMS-Antworten
 - **Sperrliste** über `BlockedNumberContract` (als Standard-Dialer beschreibbar), Oberfläche mit Import/Export (SAF). Die Systemseite öffnet `createManageBlockedNumbersIntent`.

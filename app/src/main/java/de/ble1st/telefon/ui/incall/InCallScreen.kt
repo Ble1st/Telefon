@@ -1,6 +1,20 @@
 package de.ble1st.telefon.ui.incall
 
 import android.app.KeyguardManager
+import android.content.Intent
+import android.os.Build
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.filled.PhoneForwarded
+import androidx.compose.material.icons.filled.AddIcCall
+import androidx.compose.material.icons.automirrored.filled.CallMerge
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.SwapCalls
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import de.ble1st.telefon.MainActivity
 import android.graphics.ImageDecoder
 import android.telecom.CallEndpoint
 import androidx.compose.animation.core.Animatable
@@ -15,6 +29,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,7 +91,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -119,20 +133,23 @@ fun InCallScreen(onFinished: () -> Unit) {
     LaunchedEffect(finished) {
         if (finished) onFinished()
     }
-    // Hauptanruf: klingelnd vor aktiv vor allem anderen. Mehrere Anrufe gleichzeitig: Phase 5.
-    val primary = calls.firstOrNull { it.state == CallState.RINGING }
-        ?: calls.firstOrNull { it.state == CallState.ACTIVE }
-        ?: calls.firstOrNull()
+    // Konferenz-Teilnehmer erscheinen nur in der Konferenz-Verwaltung, nicht als eigene Anrufe.
+    val topLevel = calls.filter { !it.isConferenceChild }
+    // Hauptanruf: klingelnd vor aktiv vor wählend vor allem anderen.
+    val primary = topLevel.firstOrNull { it.state == CallState.RINGING && it.direction == CallDirection.INCOMING }
+        ?: topLevel.firstOrNull { it.state == CallState.ACTIVE }
+        ?: topLevel.firstOrNull { it.state == CallState.DIALING || it.state == CallState.CONNECTING }
+        ?: topLevel.firstOrNull()
     when {
-        primary != null -> CallContent(primary, others = calls.size - 1)
+        primary != null -> CallContent(primary, others = topLevel - primary, all = calls)
         // Letzter Anruf ist weg: Grund („Besetzt“, „Beendet“) noch kurz zeigen.
-        ended != null -> CallContent(ended!!.copy(state = CallState.DISCONNECTED), others = 0)
+        ended != null -> CallContent(ended!!.copy(state = CallState.DISCONNECTED), others = emptyList(), all = emptyList())
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CallContent(call: CallUi, others: Int) {
+private fun CallContent(call: CallUi, others: List<CallUi>, all: List<CallUi>) {
     var keypadOpen by rememberSaveable(call.id) { mutableStateOf(false) }
     val showKeypad = keypadOpen && call.state == CallState.ACTIVE
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -140,6 +157,7 @@ private fun CallContent(call: CallUi, others: Int) {
             Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            OtherCallsBar(call, others)
             if (showKeypad) {
                 Text(title(call), style = MaterialTheme.typography.titleLarge, maxLines = 1)
                 Text(stateText(call), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
@@ -156,8 +174,8 @@ private fun CallContent(call: CallUi, others: Int) {
                 Spacer(Modifier.height(8.dp))
                 Text(stateText(call), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 IdentityHints(call)
-                if (others > 0) {
-                    Text(pluralStringResource(R.plurals.incall_more_calls, others, others), style = MaterialTheme.typography.bodyMedium)
+                if (call.isCrossSim) {
+                    Text(stringResource(R.string.incall_cross_sim), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.weight(1f))
             }
@@ -166,9 +184,11 @@ private fun CallContent(call: CallUi, others: Int) {
                 Spacer(Modifier.height(24.dp))
             } else if (!call.state.isEnded && call.state != CallState.RINGING) {
                 ControlGrid(call, keypadOpen = showKeypad, onKeypad = { keypadOpen = !keypadOpen })
+                Spacer(Modifier.height(12.dp))
+                MultiCallControls(call, others, all)
                 Spacer(Modifier.height(24.dp))
             }
-            MainActions(call)
+            MainActions(call, others)
             Spacer(Modifier.height(32.dp))
         }
     }
@@ -214,6 +234,7 @@ private fun Avatar(call: CallUi) {
 
 @Composable
 private fun title(call: CallUi): String = when {
+    call.isConference -> stringResource(R.string.incall_conference, call.childIds.size)
     call.isVoicemail -> stringResource(R.string.incall_voicemail)
     call.name != null -> call.name
     call.number.isNotEmpty() -> call.number
@@ -266,8 +287,10 @@ private fun stateText(call: CallUi): String {
 // --- Annehmen / Ablehnen / Auflegen --------------------------------------------------------------
 
 @Composable
-private fun MainActions(call: CallUi) {
+private fun MainActions(call: CallUi, others: List<CallUi>) {
     val ringingIncoming = call.state == CallState.RINGING && call.direction == CallDirection.INCOMING
+    // Anklopfen: es läuft schon ein Gespräch.
+    val waiting = ringingIncoming && others.any { it.state == CallState.ACTIVE }
     when {
         ringingIncoming -> {
             val context = LocalContext.current
@@ -278,10 +301,18 @@ private fun MainActions(call: CallUi) {
                 onPauseOrDispose { }
             }
             // Gesperrt (Hosentasche, fremde Hand): Wischen statt Tippen gegen versehentliches Annehmen.
-            if (locked) {
-                SwipeToAnswer(onAnswer = { CallRepository.answer(call.id) }, onDecline = { CallRepository.reject(call.id) })
-            } else {
-                AnswerDeclineButtons(call.id)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (waiting) Text(stringResource(R.string.incall_waiting_hint), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 12.dp))
+                if (locked) {
+                    SwipeToAnswer(onAnswer = { CallRepository.answer(call.id) }, onDecline = { CallRepository.reject(call.id) })
+                } else {
+                    AnswerDeclineButtons(call.id)
+                }
+                if (waiting) {
+                    TextButton(onClick = { CallRepository.endActiveAndAnswer(call.id) }, modifier = Modifier.padding(top = 8.dp)) {
+                        Text(stringResource(R.string.incall_end_and_answer))
+                    }
+                }
             }
         }
         !call.state.isEnded -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
@@ -483,6 +514,134 @@ private fun endpointLabel(endpoint: CallEndpoint?): String = when (endpoint?.end
     CallEndpoint.TYPE_BLUETOOTH -> CallerTextSanitizer.sanitizeName(endpoint.endpointName.toString(), 32).text
         .ifEmpty { stringResource(R.string.endpoint_bluetooth) }
     else -> stringResource(R.string.endpoint_unknown)
+}
+
+// --- Mehrere Anrufe (Phase 5) --------------------------------------------------------------------
+
+/** Die übrigen Anrufe oben als Leiste; Antippen eines gehaltenen Anrufs wechselt dorthin. */
+@Composable
+private fun OtherCallsBar(primary: CallUi, others: List<CallUi>) {
+    others.forEach { other ->
+        val canSwapTo = other.state == CallState.HOLDING && primary.state == CallState.ACTIVE
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                .clickable(enabled = canSwapTo) {
+                    TLog.i(TAG, "Leiste: wechsle zu ${other.id}")
+                    CallRepository.swap(primary.id, other.id)
+                },
+        ) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (other.state == CallState.HOLDING) Icons.Filled.Pause else Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(" ${title(other)}", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(stateText(other), style = MaterialTheme.typography.labelLarge)
+                if (canSwapTo) Icon(Icons.Filled.SwapCalls, contentDescription = stringResource(R.string.incall_swap), modifier = Modifier.padding(start = 8.dp).size(18.dp))
+            }
+        }
+    }
+}
+
+/** Hinzufügen, Wechseln, Zusammenführen, Konferenz verwalten, Weiterleiten – je nach Fähigkeit. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MultiCallControls(call: CallUi, others: List<CallUi>, all: List<CallUi>) {
+    val context = LocalContext.current
+    val canAdd by CallRepository.canAddCall.collectAsStateWithLifecycle()
+    var conferenceOpen by remember { mutableStateOf(false) }
+    var transferOpen by remember { mutableStateOf(false) }
+    val held = others.firstOrNull { it.state == CallState.HOLDING }
+    val mergeTarget = others.firstOrNull { it.id in call.conferenceableIds }
+    val canMerge = mergeTarget != null || (call.canMerge && others.isNotEmpty())
+    val canSwap = (held != null && call.state == CallState.ACTIVE) || call.canSwap
+    val canTransfer = Build.VERSION.SDK_INT >= 37 && (call.canTransfer || call.canTransferConsultative)
+    val talking = call.state == CallState.ACTIVE || call.state == CallState.HOLDING
+
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ControlButton(Icons.Filled.AddIcCall, stringResource(R.string.incall_add_call), checked = false, enabled = canAdd && talking) {
+            TLog.i(TAG, "Anruf hinzufügen → Wähltastatur")
+            context.startActivity(Intent(Intent.ACTION_DIAL).setClass(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        if (others.isNotEmpty() || call.canSwap) {
+            ControlButton(Icons.Filled.SwapCalls, stringResource(R.string.incall_swap), checked = false, enabled = canSwap) {
+                CallRepository.swap(call.id, held?.id ?: call.id)
+            }
+            ControlButton(Icons.AutoMirrored.Filled.CallMerge, stringResource(R.string.incall_merge), checked = false, enabled = canMerge) {
+                CallRepository.merge(call.id, mergeTarget?.id)
+            }
+        }
+        if (call.isConference && call.childIds.isNotEmpty()) {
+            ControlButton(Icons.Filled.Groups, stringResource(R.string.incall_manage_conference), checked = conferenceOpen, enabled = true) { conferenceOpen = true }
+        }
+        if (canTransfer) {
+            ControlButton(Icons.AutoMirrored.Filled.PhoneForwarded, stringResource(R.string.incall_transfer), checked = transferOpen, enabled = talking) { transferOpen = true }
+        }
+    }
+
+    if (conferenceOpen) {
+        ModalBottomSheet(onDismissRequest = { conferenceOpen = false }) {
+            Text(
+                stringResource(R.string.incall_manage_conference), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            all.filter { it.id in call.childIds }.forEach { child ->
+                ListItem(
+                    trailingContent = {
+                        Row {
+                            if (child.canSeparate) {
+                                TextButton(onClick = { conferenceOpen = false; CallRepository.splitFromConference(child.id) }) { Text(stringResource(R.string.incall_private)) }
+                            }
+                            if (child.canDisconnectFromConference) {
+                                IconButton(onClick = { CallRepository.disconnect(child.id) }) {
+                                    Icon(Icons.Filled.CallEnd, contentDescription = stringResource(R.string.incall_hangup), tint = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    },
+                ) { Text(title(child), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+    if (transferOpen) {
+        TransferDialog(call, others.firstOrNull { call.canTransferConsultative && it.state != CallState.RINGING }) { transferOpen = false }
+    }
+}
+
+/** Weiterleiten (API 37): an eine Nummer (blind) oder an den anderen laufenden Anruf. */
+@Composable
+private fun TransferDialog(call: CallUi, consultTarget: CallUi?, onDismiss: () -> Unit) {
+    var number by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.incall_transfer)) },
+        text = {
+            Column {
+                if (call.canTransfer) {
+                    OutlinedTextField(
+                        value = number,
+                        onValueChange = { number = CallerTextSanitizer.sanitizeNumber(it) },
+                        label = { Text(stringResource(R.string.incall_transfer_number)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    )
+                }
+                if (consultTarget != null) {
+                    TextButton(onClick = { CallRepository.transferTo(call.id, consultTarget.id); onDismiss() }, modifier = Modifier.padding(top = 8.dp)) {
+                        Text(stringResource(R.string.incall_transfer_to_call, title(consultTarget)))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (call.canTransfer) {
+                TextButton(enabled = number.isNotEmpty(), onClick = { CallRepository.transfer(call.id, number); onDismiss() }) {
+                    Text(stringResource(R.string.incall_transfer_confirm))
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 // --- SIM-Auswahl (STATE_SELECT_PHONE_ACCOUNT) ----------------------------------------------------

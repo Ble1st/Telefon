@@ -42,7 +42,8 @@ class CallNotifier(private val context: Context) {
 
     fun update(calls: List<CallUi>) {
         val primary = calls.firstOrNull { it.state == CallState.RINGING && it.direction == CallDirection.INCOMING }
-            ?: calls.firstOrNull { !it.state.isEnded }
+            ?: calls.firstOrNull { it.state == CallState.ACTIVE && !it.isConferenceChild }
+            ?: calls.firstOrNull { !it.state.isEnded && !it.isConferenceChild }
         if (primary == null) {
             if (lastKey != null) {
                 manager.cancel(NOTIFICATION_ID)
@@ -127,6 +128,7 @@ class CallNotifier(private val context: Context) {
     private fun person(call: CallUi): Person = Person.Builder()
         .setName(
             when {
+                call.isConference -> context.getString(R.string.incall_conference, call.childIds.size)
                 call.isVoicemail -> context.getString(R.string.incall_voicemail)
                 call.name != null -> call.name
                 call.number.isNotEmpty() -> call.number

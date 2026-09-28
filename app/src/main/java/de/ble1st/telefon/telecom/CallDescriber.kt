@@ -41,7 +41,8 @@ object CallDescriber {
         append(" intentExtras=").append(keys(d.intentExtras))
     }
 
-    fun raw(d: Call.Details): RawCall = RawCall(
+    /** Mit [call] zusätzlich Konferenz-Beziehungen (Eltern, Kinder, zusammenführbar). */
+    fun raw(d: Call.Details, call: Call? = null): RawCall = RawCall(
         id = d.id,
         state = d.state,
         direction = d.callDirection,
@@ -62,6 +63,10 @@ object CallDescriber {
         silentRingingRequested = d.extras?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED, false) == true,
         suppressedByDnd = d.extras?.takeIf { it.containsKey(Call.EXTRA_IS_SUPPRESSED_BY_DO_NOT_DISTURB) }
             ?.getBoolean(Call.EXTRA_IS_SUPPRESSED_BY_DO_NOT_DISTURB),
+        properties = d.callProperties,
+        parentId = call?.parent?.details?.id,
+        childIds = call?.children?.map { it.details.id }.orEmpty(),
+        conferenceableIds = call?.conferenceableCalls?.map { it.details.id }.orEmpty(),
     )
 
     /** Code + Grund (technisches Kürzel wie "REMOTE_HANGUP"); Label/Beschreibung laufen durch das Sicherheitsnetz. */
