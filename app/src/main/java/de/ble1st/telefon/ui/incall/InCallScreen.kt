@@ -1,5 +1,14 @@
 package de.ble1st.telefon.ui.incall
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.unit.Dp
+import de.ble1st.telefon.telecom.RttSessions
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.foundation.rememberScrollState
@@ -152,56 +161,104 @@ fun InCallScreen(onFinished: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CallContent(call: CallUi, others: List<CallUi>, all: List<CallUi>) {
     var keypadOpen by rememberSaveable(call.id) { mutableStateOf(false) }
     val showKeypad = keypadOpen && call.state == CallState.ACTIVE
+    val sessions by RttSessions.sessions.collectAsStateWithLifecycle()
+    val rtt = sessions[call.id]
+    val showRtt = (call.isRtt || rtt?.active == true) && !call.state.isEnded
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            OtherCallsBar(call, others)
-            if (showKeypad) {
-                Text(title(call), style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                Text(stateText(call), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.weight(1f))
-                DtmfKeypad(call.id)
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // Querformat mit wenig Höhe (Telefon quer, Foldable halb geöffnet): zwei Spalten statt
+            // abgeschnittener Knöpfe. Anrufer links, Steuerung rechts.
+            val twoColumns = maxWidth > maxHeight && maxHeight < 560.dp
+            if (twoColumns) {
+                Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        OtherCallsBar(call, others)
+                        CallHeader(call, showKeypad, showRtt, compact = true)
+                    }
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        CallControls(call, others, all, showKeypad, rtt, onKeypad = { keypadOpen = !keypadOpen })
+                    }
+                }
             } else {
-                Spacer(Modifier.height(48.dp))
-                Avatar(call)
-                Spacer(Modifier.height(24.dp))
-                Text(title(call), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center, maxLines = 2)
-                if (call.name != null && call.number.isNotEmpty()) {
-                    Text(call.number, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    OtherCallsBar(call, others)
+                    CallHeader(call, showKeypad, showRtt, compact = false)
+                    CallControls(call, others, all, showKeypad, rtt, onKeypad = { keypadOpen = !keypadOpen })
+                    Spacer(Modifier.height(32.dp))
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(stateText(call), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                IdentityHints(call)
-                if (call.isCrossSim) {
-                    Text(stringResource(R.string.incall_cross_sim), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Spacer(Modifier.weight(1f))
             }
-            if (call.state == CallState.SELECT_PHONE_ACCOUNT) {
-                AccountPicker(call.id)
-                Spacer(Modifier.height(24.dp))
-            } else if (!call.state.isEnded && call.state != CallState.RINGING) {
-                ControlGrid(call, keypadOpen = showKeypad, onKeypad = { keypadOpen = !keypadOpen })
-                Spacer(Modifier.height(12.dp))
-                MultiCallControls(call, others, all)
-                Spacer(Modifier.height(24.dp))
-            }
-            MainActions(call, others)
-            Spacer(Modifier.height(32.dp))
         }
     }
     call.postDialWait?.let { PostDialDialog(call.id, it) }
+    rtt?.pendingRequestId?.let { RttRequestDialog(call.id, it) }
+}
+
+/** Anrufer, Zustand und Hinweise – oder Tastatur bzw. RTT-Verlauf, die den Platz übernehmen. */
+@Composable
+private fun ColumnScope.CallHeader(call: CallUi, showKeypad: Boolean, showRtt: Boolean, compact: Boolean) {
+    if (showKeypad || showRtt) {
+        Text(title(call), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+        Text(stateText(call), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        if (showKeypad) {
+            Spacer(Modifier.weight(1f))
+            DtmfKeypad(call.id)
+        } else {
+            RttPanel(call.id, Modifier.weight(1f))
+        }
+    } else {
+        Spacer(Modifier.height(if (compact) 8.dp else 48.dp))
+        Avatar(call, size = if (compact) 72.dp else 112.dp)
+        Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
+        Text(
+            title(call),
+            style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge,
+            textAlign = TextAlign.Center, maxLines = 2,
+        )
+        if (call.name != null && call.number.isNotEmpty()) {
+            Text(call.number, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(stateText(call), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        IdentityHints(call)
+        if (call.isCrossSim) {
+            Text(stringResource(R.string.incall_cross_sim), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.weight(1f))
+    }
 }
 
 @Composable
-private fun Avatar(call: CallUi) {
+private fun CallControls(
+    call: CallUi,
+    others: List<CallUi>,
+    all: List<CallUi>,
+    showKeypad: Boolean,
+    rtt: RttSessions.Session?,
+    onKeypad: () -> Unit,
+) {
+    if (call.state == CallState.SELECT_PHONE_ACCOUNT) {
+        AccountPicker(call.id)
+        Spacer(Modifier.height(24.dp))
+    } else if (!call.state.isEnded && call.state != CallState.RINGING) {
+        ControlGrid(call, keypadOpen = showKeypad, onKeypad = onKeypad)
+        Spacer(Modifier.height(12.dp))
+        MultiCallControls(call, others, all)
+        RttControls(call, rtt)
+        Spacer(Modifier.height(24.dp))
+    }
+    MainActions(call, others)
+}
+
+@Composable
+private fun Avatar(call: CallUi, size: Dp = 112.dp) {
     val context = LocalContext.current
     // Kontaktfoto (API 34, nur mit READ_CONTACTS) auf IO dekodieren, verkleinert auf Anzeigegröße.
     val photo by produceState<ImageBitmap?>(null, call.photoUri) {
@@ -220,7 +277,7 @@ private fun Avatar(call: CallUi) {
         }
     }
     Box(
-        Modifier.size(112.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
         val bitmap = photo
@@ -790,4 +847,73 @@ private fun RejectWithMessage(id: String) {
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+// --- RTT (Phase 7) -------------------------------------------------------------------------------
+
+/** „RTT starten/beenden“ – nur im aktiven Gespräch und nur, wenn die Gegenseite RTT kann oder es schon läuft. */
+@Composable
+private fun RttControls(call: CallUi, rtt: RttSessions.Session?) {
+    if (call.state != CallState.ACTIVE) return
+    val running = call.isRtt || rtt?.active == true
+    if (!running && !call.remoteSupportsRtt) return
+    TextButton(onClick = {
+        TLog.i(TAG, if (running) "RTT beenden angetippt" else "RTT anfordern angetippt")
+        if (running) CallRepository.stopRtt(call.id) else CallRepository.requestRtt(call.id)
+    }) {
+        Icon(Icons.Filled.Keyboard, contentDescription = null)
+        Text("  " + stringResource(if (running) R.string.incall_rtt_stop else R.string.incall_rtt_start))
+    }
+    if (rtt?.failed == true && !running) {
+        Text(stringResource(R.string.incall_rtt_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+/** Verlauf (eigene Zeilen rechts) und Eingabe; gesendet wird zeilenweise. */
+@Composable
+private fun RttPanel(id: String, modifier: Modifier) {
+    val sessions by RttSessions.sessions.collectAsStateWithLifecycle()
+    val lines = sessions[id]?.lines.orEmpty()
+    var input by rememberSaveable(id) { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    LaunchedEffect(lines.size) { if (lines.isNotEmpty()) listState.animateScrollToItem(lines.lastIndex) }
+    Column(modifier.fillMaxWidth().padding(top = 12.dp)) {
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+            state = listState,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(lines.size) { i ->
+                val line = lines[i]
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (line.fromMe) Arrangement.End else Arrangement.Start) {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (line.fromMe) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    ) { Text(line.text, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) }
+                }
+            }
+        }
+        OutlinedTextField(
+            value = input,
+            onValueChange = { input = it.take(RttSessions.MAX_SEND_CHARS) },
+            label = { Text(stringResource(R.string.incall_rtt_input)) },
+            trailingIcon = {
+                IconButton(onClick = { RttSessions.send(id, input); input = "" }, enabled = input.isNotBlank()) {
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.incall_rtt_send))
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun RttRequestDialog(id: String, requestId: Int) {
+    AlertDialog(
+        onDismissRequest = { },
+        title = { Text(stringResource(R.string.incall_rtt_request_title)) },
+        text = { Text(stringResource(R.string.incall_rtt_request_body)) },
+        confirmButton = { TextButton(onClick = { CallRepository.respondToRttRequest(id, requestId, true) }) { Text(stringResource(R.string.incall_rtt_accept)) } },
+        dismissButton = { TextButton(onClick = { CallRepository.respondToRttRequest(id, requestId, false) }) { Text(stringResource(R.string.incall_rtt_decline)) } },
+    )
 }

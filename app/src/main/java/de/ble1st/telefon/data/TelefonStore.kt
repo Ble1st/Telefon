@@ -32,6 +32,8 @@ object TelefonStore {
     private const val KEY_UNKNOWN = "rule.unknown"
     private const val KEY_SPOOFED = "rule.spoofed"
     private const val KEY_TEMPLATES_SEEDED = "templates.seeded"
+    private const val KEY_VIBRATE_CONNECT = "pref.vibrate_connect"
+    private const val KEY_PROXIMITY = "pref.proximity"
     const val MAX_TEMPLATE_LENGTH = 160
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -45,6 +47,12 @@ object TelefonStore {
     private val _templates = MutableStateFlow<List<SmsTemplateEntity>>(emptyList())
     val templates: StateFlow<List<SmsTemplateEntity>> = _templates.asStateFlow()
 
+    /** Komfort-Einstellungen (Phase 7). Vorgabe bis zum Laden: Näherungssensor an, Vibrieren aus. */
+    data class Prefs(val vibrateOnConnect: Boolean = false, val proximity: Boolean = true)
+
+    private val _prefs = MutableStateFlow(Prefs())
+    val prefs: StateFlow<Prefs> = _prefs.asStateFlow()
+
     private val _contactSims = MutableStateFlow<Map<String, PhoneAccountHandle>>(emptyMap())
     val contactSims: StateFlow<Map<String, PhoneAccountHandle>> = _contactSims.asStateFlow()
 
@@ -55,6 +63,13 @@ object TelefonStore {
             try {
                 val db = TelefonDatabase.get(appContext)
                 seedTemplates(db)
+                db.config().observeAll().onEach { list ->
+                    val map = list.associate { it.key to it.value }
+                    _prefs.value = Prefs(
+                        vibrateOnConnect = map[KEY_VIBRATE_CONNECT] == "1",
+                        proximity = map[KEY_PROXIMITY] != "0",
+                    )
+                }.launchIn(scope)
                 combine(db.config().observeAll(), db.prefixRules().observeAll()) { config, prefixes -> toConfig(config, prefixes) }
                     .onEach {
                         _screening.value = it
@@ -85,6 +100,14 @@ object TelefonStore {
 
     fun setRule(which: Rule, action: RuleAction) = write("Regel $which → $action") {
         it.config().put(ConfigEntry(which.key, action.ordinal.toString()))
+    }
+
+    fun setVibrateOnConnect(on: Boolean) = write("Vibrieren beim Verbinden → $on") {
+        it.config().put(ConfigEntry(KEY_VIBRATE_CONNECT, if (on) "1" else "0"))
+    }
+
+    fun setProximity(on: Boolean) = write("Näherungssensor → $on") {
+        it.config().put(ConfigEntry(KEY_PROXIMITY, if (on) "1" else "0"))
     }
 
     fun addPrefix(prefix: String, action: RuleAction) = write("Vorwahl-Regel hinzugefügt ($action)") {

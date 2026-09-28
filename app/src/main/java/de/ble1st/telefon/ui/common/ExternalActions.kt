@@ -50,6 +50,9 @@ object ExternalActions {
         else start(context, intent, "System-Sperrliste")
     }
 
+    /** Seiten der System-Telefon-Einstellungen (Anrufeinstellungen, Bedienungshilfen, Standard-SIM). */
+    fun telecomSettings(context: Context, action: String) = start(context, Intent(action), "System-Einstellung $action")
+
     /** Als sensibel markiert: Die Nummer erscheint nicht in der Vorschau der Zwischenablage. */
     fun copy(context: Context, number: String) {
         val clip = ClipData.newPlainText("Rufnummer", number).apply {

@@ -159,6 +159,14 @@ class CallUiTest {
     }
 
     @Test
+    fun rttFlagsMatchSdk() {
+        val ui = CallUi.from(raw(caps = Call.Details.CAPABILITY_REMOTE_PARTY_SUPPORTS_RTT).copy(properties = Call.Details.PROPERTY_RTT))
+        assertTrue(ui.isRtt && ui.remoteSupportsRtt)
+        val none = CallUi.from(raw(caps = Call.Details.CAPABILITY_RESPOND_VIA_TEXT))
+        assertFalse(none.isRtt || none.remoteSupportsRtt)
+    }
+
+    @Test
     fun conferenceRelationsArePassedThrough() {
         val child = CallUi.from(raw().copy(parentId = "TC@9"))
         assertTrue(child.isConferenceChild)

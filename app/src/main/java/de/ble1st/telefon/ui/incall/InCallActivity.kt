@@ -1,5 +1,6 @@
 package de.ble1st.telefon.ui.incall
 
+import de.ble1st.telefon.data.TelefonStore
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
@@ -104,13 +105,14 @@ class InCallActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(CallRepository.calls, CallRepository.audio) { calls, audio ->
+                combine(CallRepository.calls, CallRepository.audio, TelefonStore.prefs) { calls, audio, prefs ->
+                    if (!prefs.proximity) return@combine false
                     val talking = calls.any { it.state in PROXIMITY_STATES }
                     val current = audio.current
                     val earpiece = current == null || current.endpointType == CallEndpoint.TYPE_EARPIECE
                     talking && earpiece
                 }.collect { want ->
-                    if (want) acquireProximity(power) else releaseProximity("kein Hörmuschel-Gespräch")
+                    if (want) acquireProximity(power) else releaseProximity("kein Hörmuschel-Gespräch oder abgeschaltet")
                 }
             }
             releaseProximity("Activity gestoppt")

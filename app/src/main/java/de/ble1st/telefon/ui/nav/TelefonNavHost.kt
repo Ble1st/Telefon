@@ -1,5 +1,14 @@
 package de.ble1st.telefon.ui.nav
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Contacts
@@ -61,6 +70,8 @@ import de.ble1st.telefon.ui.blocking.BlockedNumbersScreen
 import de.ble1st.telefon.ui.blocking.ScreeningRulesScreen
 import de.ble1st.telefon.ui.blocking.SmsTemplatesScreen
 import de.ble1st.telefon.ui.settings.SettingsScreen
+
+private val TWO_PANE_MIN_WIDTH = 600.dp
 
 private object Routes {
     const val FAVORITES = "favorites"
@@ -145,7 +156,33 @@ fun TelefonNavHost(vm: MainViewModel, nav: NavHostController = rememberNavContro
                 )
             }
             composable(Routes.CONTACTS) {
-                ContactsScreen(onOpenContact = openContact, onOpenSettings = openSettings, onOpenSetup = openSetup)
+                // Ab 600 dp (Foldable offen, Tablet, Querformat) Liste und Kontakt nebeneinander.
+                BoxWithConstraints {
+                    if (maxWidth >= TWO_PANE_MIN_WIDTH) {
+                        var selected by rememberSaveable { mutableStateOf<Long?>(null) }
+                        Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(1f)) {
+                                ContactsScreen(onOpenContact = { selected = it }, onOpenSettings = openSettings, onOpenSetup = openSetup)
+                            }
+                            VerticalDivider()
+                            Box(Modifier.weight(1.2f)) {
+                                val id = selected
+                                if (id == null) {
+                                    Text(
+                                        stringResource(R.string.contacts_pick_one),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.align(Alignment.Center).padding(32.dp),
+                                    )
+                                } else {
+                                    ContactDetailScreen(contactId = id, onBack = { selected = null })
+                                }
+                            }
+                        }
+                    } else {
+                        ContactsScreen(onOpenContact = openContact, onOpenSettings = openSettings, onOpenSetup = openSetup)
+                    }
+                }
             }
             composable(Routes.CONTACT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 ContactDetailScreen(contactId = entry.arguments?.getLong("id") ?: -1L, onBack = { nav.popBackStack() })

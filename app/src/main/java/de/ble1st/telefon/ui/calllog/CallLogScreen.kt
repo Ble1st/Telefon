@@ -1,5 +1,7 @@
 package de.ble1st.telefon.ui.calllog
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.rememberCoroutineScope
 import de.ble1st.telefon.blocked.BlockedNumbers
 import de.ble1st.telefon.ui.blocking.addResultText
@@ -285,6 +287,7 @@ private fun DayHeader(bucket: DayBucket) {
 
 @Composable
 private fun CallLogRow(group: CallLogGroup, expanded: Boolean, onToggle: () -> Unit, onDelete: () -> Unit, vm: CallLogViewModel) {
+    val expandedState = stringResource(if (expanded) R.string.a11y_expanded else R.string.a11y_collapsed)
     val context = LocalContext.current
     val e = group.first
     val missed = group.entries.any { it.type == CallType.MISSED }
@@ -312,7 +315,10 @@ private fun CallLogRow(group: CallLogGroup, expanded: Boolean, onToggle: () -> U
                     }) { Icon(Icons.Filled.Call, contentDescription = stringResource(R.string.calllog_call_back)) }
                 }
             },
-            modifier = Modifier.clickable(onClick = onToggle),
+            // TalkBack: „Doppeltippen, um Aktionen anzuzeigen“ plus Zustand aufgeklappt/zugeklappt.
+            modifier = Modifier
+                .clickable(onClickLabel = stringResource(if (expanded) R.string.a11y_hide_actions else R.string.a11y_show_actions), onClick = onToggle)
+                .semantics { stateDescription = expandedState },
         ) {
             Text(
                 title,

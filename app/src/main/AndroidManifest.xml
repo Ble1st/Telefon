@@ -96,6 +96,22 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
 
+        <!-- Kurzwahl-Verknüpfungen (Phase 7). Nicht exportiert: Der Launcher startet Shortcuts im
+             Namen dieser App, fremde Apps erreichen die Activity nicht. Der Filter ist nur für
+             Android 16 „Safer Intents“ (explizite Intents müssen zu einem Filter passen). -->
+        <activity
+            android:name=".shortcuts.ShortcutCallActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="de.ble1st.telefon.action.SHORTCUT_CALL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- Anruf-Bildschirm: nur vom eigenen InCallService gestartet, daher nicht exportiert.
              Eigene Task, nicht in den Recents, über dem Sperrbildschirm (siehe InCallActivity). -->
         <activity

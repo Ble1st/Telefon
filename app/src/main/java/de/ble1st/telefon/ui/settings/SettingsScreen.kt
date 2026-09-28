@@ -1,5 +1,19 @@
 package de.ble1st.telefon.ui.settings
 
+import android.telecom.TelecomManager
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SimCard
+import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material3.Switch
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.ble1st.telefon.data.TelefonStore
+import de.ble1st.telefon.ui.common.ExternalActions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -98,6 +112,26 @@ fun SettingsScreen(
                 modifier = Modifier.clickable(onClick = onOpenTemplates),
             ) { Text(stringResource(R.string.templates_title)) }
 
+            SectionHeader(R.string.settings_section_incall)
+            val prefs by TelefonStore.prefs.collectAsStateWithLifecycle()
+            SwitchItem(R.string.settings_vibrate_connect, R.string.settings_vibrate_connect_summary, Icons.Filled.Vibration, prefs.vibrateOnConnect) {
+                TelefonStore.setVibrateOnConnect(it)
+            }
+            SwitchItem(R.string.settings_proximity, R.string.settings_proximity_summary, Icons.Filled.Sensors, prefs.proximity) {
+                TelefonStore.setProximity(it)
+            }
+
+            SectionHeader(R.string.settings_section_system)
+            LinkItem(R.string.settings_system_calls, R.string.settings_system_calls_summary, Icons.Filled.Settings) {
+                ExternalActions.telecomSettings(context, TelecomManager.ACTION_SHOW_CALL_SETTINGS)
+            }
+            LinkItem(R.string.settings_system_sim, R.string.settings_system_sim_summary, Icons.Filled.SimCard) {
+                ExternalActions.telecomSettings(context, TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS)
+            }
+            LinkItem(R.string.settings_system_accessibility, R.string.settings_system_accessibility_summary, Icons.Filled.Accessibility) {
+                ExternalActions.telecomSettings(context, TelecomManager.ACTION_SHOW_CALL_ACCESSIBILITY_SETTINGS)
+            }
+
             SectionHeader(R.string.settings_section_diagnosis)
             ListItem(
                 supportingContent = { Text(stringResource(R.string.settings_logs_summary)) },
@@ -122,6 +156,26 @@ private fun SectionHeader(title: Int) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
     )
+}
+
+@Composable
+private fun SwitchItem(title: Int, summary: Int, icon: ImageVector, checked: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        supportingContent = { Text(stringResource(summary)) },
+        leadingContent = { Icon(icon, contentDescription = null) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+    ) { Text(stringResource(title)) }
+}
+
+@Composable
+private fun LinkItem(title: Int, summary: Int, icon: ImageVector, onClick: () -> Unit) {
+    ListItem(
+        supportingContent = { Text(stringResource(summary)) },
+        leadingContent = { Icon(icon, contentDescription = null) },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
+        modifier = Modifier.clickable(onClick = onClick),
+    ) { Text(stringResource(title)) }
 }
 
 @Composable

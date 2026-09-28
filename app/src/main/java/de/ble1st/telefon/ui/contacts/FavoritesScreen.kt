@@ -93,7 +93,7 @@ fun FavoritesScreen(
             }
             items(starred, key = { it.id }) { contact ->
                 Column(
-                    Modifier.clip(RoundedCornerShape(16.dp)).clickable { onOpenContact(contact.id) }.padding(8.dp),
+                    Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = stringResource(R.string.a11y_open_contact)) { onOpenContact(contact.id) }.padding(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     ContactAvatar(contact.name, contact.photoUri, size = 72.dp)
@@ -117,7 +117,7 @@ fun FavoritesScreen(
                         leadingContent = { ContactAvatar(f.name, f.photoUri) },
                         supportingContent = if (f.name != null) ({ Text(f.number) }) else null,
                         trailingContent = { Icon(Icons.Filled.Call, contentDescription = stringResource(R.string.dial_call), tint = MaterialTheme.colorScheme.primary) },
-                        modifier = Modifier.clickable {
+                        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.dial_call)) {
                             TLog.i("Favorites", "Anruf aus „Häufig“")
                             if (OutgoingCalls.place(context, DialRequest(f.number)) !is OutgoingCalls.Result.Placed) {
                                 Toast.makeText(context, R.string.dial_failed, Toast.LENGTH_SHORT).show()

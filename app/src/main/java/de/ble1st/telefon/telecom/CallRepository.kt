@@ -38,6 +38,7 @@ object CallRepository {
     private val callbacks = HashMap<String, Call.Callback>()
     private val lastDescription = HashMap<String, String>()
     private val postDialWaits = HashMap<String, String>()
+    private val lastStates = HashMap<String, Int>()
 
     private val _calls = MutableStateFlow<List<CallUi>>(emptyList())
     val calls: StateFlow<List<CallUi>> = _calls.asStateFlow()
@@ -93,6 +94,8 @@ object CallRepository {
         val description = CallDescriber.details(call.details)
         lastDescription[id] = description
         TLog.i(TAG, "Anruf hinzugefügt: $description")
+        lastStates[id] = call.details.state
+        if (call.isRttActive) call.rttCall?.let { RttSessions.start(id, it) }
         publish()
     }
 
@@ -103,6 +106,8 @@ object CallRepository {
         telecomCalls.remove(id)
         lastDescription.remove(id)
         postDialWaits.remove(id)
+        RttSessions.remove(id)
+        lastStates.remove(id)
         val last = CallUi.from(CallDescriber.raw(call.details))
         TLog.i(TAG, "Anruf entfernt: id=$id, letzter Stand: ${CallDescriber.details(call.details)}; verbleibend=${telecomCalls.size}")
         if (telecomCalls.isEmpty()) {
@@ -149,6 +154,17 @@ object CallRepository {
             .distinct()
         TLog.d(TAG, "Vorgefertigte Antworten für id=$id: ${list.size}")
         return list
+    }
+
+    // --- RTT (Phase 7) ----------------------------------------------------------------------------
+
+    fun requestRtt(id: String) = command("sendRttRequest", id) { it.sendRttRequest() }
+
+    fun stopRtt(id: String) = command("stopRtt", id) { it.stopRtt() }
+
+    fun respondToRttRequest(id: String, requestId: Int, accept: Boolean) {
+        RttSessions.clearRequest(id)
+        command("respondToRttRequest(accept=$accept)", id) { it.respondToRttRequest(requestId, accept) }
     }
 
     fun disconnect(id: String) = command("disconnect", id) { it.disconnect() }
@@ -319,6 +335,12 @@ object CallRepository {
         override fun onStateChanged(call: Call, state: Int) {
             TLog.i(TAG, "id=$id onStateChanged → ${CallState.fromTelecom(state)}" +
                 (if (state == Call.STATE_DISCONNECTED) " cause=${call.details.disconnectCause?.let(CallDescriber::disconnect)}" else ""))
+            val previous = lastStates.put(id, state)
+            if (state == Call.STATE_ACTIVE && (previous == Call.STATE_DIALING || previous == Call.STATE_CONNECTING) &&
+                call.details.callDirection == Call.Details.DIRECTION_OUTGOING
+            ) {
+                service?.get()?.let { ConnectFeedback.onOutgoingConnected(it, id) }
+            }
             publish()
         }
 
@@ -361,7 +383,16 @@ object CallRepository {
 
         override fun onCallDestroyed(call: Call) = TLog.d(TAG, "id=$id onCallDestroyed")
 
-        override fun onRttStatusChanged(call: Call, enabled: Boolean, rttCall: Call.RttCall?) =
+        override fun onRttStatusChanged(call: Call, enabled: Boolean, rttCall: Call.RttCall?) {
             TLog.i(TAG, "id=$id onRttStatusChanged enabled=$enabled")
+            if (enabled && rttCall != null) RttSessions.start(id, rttCall) else RttSessions.stop(id)
+            publish()
+        }
+
+        override fun onRttRequest(call: Call, id: Int) = RttSessions.request(this.id, id)
+
+        override fun onRttInitiationFailure(call: Call, reason: Int) = RttSessions.failed(id, reason)
+
+        override fun onRttModeChanged(call: Call, mode: Int) = TLog.i(TAG, "id=$id onRttModeChanged → $mode")
     }
 }

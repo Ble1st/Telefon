@@ -1,5 +1,9 @@
 package de.ble1st.telefon.ui.contacts
 
+import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
+import androidx.compose.runtime.rememberCoroutineScope
+import de.ble1st.telefon.shortcuts.FavoriteShortcuts
+import kotlinx.coroutines.launch
 import android.telecom.PhoneAccountHandle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -63,6 +67,7 @@ import kotlinx.coroutines.withContext
 fun ContactDetailScreen(contactId: Long, onBack: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
     // Nach Rückkehr aus dem Editor neu laden (Kontaktänderung löst den Observer aus).
     val detail by produceState<ContactsRepository.Detail?>(null, contactId) {
         ContactsRepository.changes(context).collect {
@@ -120,9 +125,23 @@ fun ContactDetailScreen(contactId: Long, onBack: () -> Unit) {
                             IconButton(onClick = { ExternalActions.sms(context, n.number) }) {
                                 Icon(Icons.AutoMirrored.Filled.Message, contentDescription = stringResource(R.string.action_sms))
                             }
+                            IconButton(onClick = {
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        FavoriteShortcuts.requestPin(context, contactId, loaded.contact.name, n.number, loaded.contact.photoUri)
+                                    }
+                                    when (result) {
+                                        FavoriteShortcuts.PinResult.REQUESTED -> Unit
+                                        FavoriteShortcuts.PinResult.UNSUPPORTED -> Toast.makeText(context, R.string.contacts_pin_unsupported, Toast.LENGTH_SHORT).show()
+                                        FavoriteShortcuts.PinResult.FAILED -> Toast.makeText(context, R.string.contacts_pin_failed, Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }) {
+                                Icon(Icons.AutoMirrored.Filled.AddToHomeScreen, contentDescription = stringResource(R.string.contacts_pin))
+                            }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().clickable {
+                    modifier = Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.dial_call)) {
                         TLog.i("ContactDetail", "Anruf aus Kontakt $contactId")
                         if (OutgoingCalls.place(context, DialRequest(n.number)) !is OutgoingCalls.Result.Placed) {
                             Toast.makeText(context, R.string.dial_failed, Toast.LENGTH_SHORT).show()

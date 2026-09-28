@@ -136,7 +136,7 @@ private fun ContactRow(contact: ContactsRepository.Contact, onClick: () -> Unit)
         trailingContent = {
             if (contact.starred) Icon(Icons.Filled.Star, contentDescription = stringResource(R.string.nav_favorites), tint = MaterialTheme.colorScheme.primary)
         },
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.a11y_open_contact), onClick = onClick),
     ) { Text(contact.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 

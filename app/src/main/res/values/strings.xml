@@ -12,6 +12,13 @@
     <string name="action_back">Zurück</string>
     <string name="action_settings">Einstellungen</string>
 
+    <!-- Bedienungshilfen (TalkBack) -->
+    <string name="a11y_show_actions">Aktionen anzeigen</string>
+    <string name="a11y_hide_actions">Aktionen ausblenden</string>
+    <string name="a11y_expanded">aufgeklappt</string>
+    <string name="a11y_collapsed">zugeklappt</string>
+    <string name="a11y_open_contact">Kontakt öffnen</string>
+
     <!-- Hauptnavigation -->
     <string name="nav_favorites">Favoriten</string>
     <string name="nav_calllog">Anrufliste</string>
@@ -59,6 +66,11 @@
     <string name="contacts_sim_title">SIM für diesen Kontakt</string>
     <string name="contacts_sim_ask">Standard/Fragen</string>
     <string name="contacts_sim_missing">Die gewählte SIM ist nicht mehr eingelegt – es gilt Standard/Fragen.</string>
+    <string name="contacts_pin">Auf Startbildschirm</string>
+    <string name="contacts_pin_unsupported">Der Launcher unterstützt keine angehefteten Verknüpfungen</string>
+    <string name="contacts_pin_failed">Verknüpfung konnte nicht angelegt werden</string>
+    <string name="shortcut_call_long">%1$s anrufen</string>
+    <string name="contacts_pick_one">Kontakt auswählen</string>
     <string name="favorites_empty">Noch keine Favoriten. Markiere Kontakte in der Kontakte-App mit dem Stern.</string>
     <string name="favorites_frequent">Häufig</string>
 
@@ -72,6 +84,18 @@
     <string name="status_no">Nein</string>
     <string name="settings_setup">Einrichtung</string>
     <string name="settings_setup_summary">Standard-Telefon-App, Anruf-Filter, Berechtigungen, Vollbild</string>
+    <string name="settings_section_incall">Im Gespräch</string>
+    <string name="settings_vibrate_connect">Vibrieren beim Verbinden</string>
+    <string name="settings_vibrate_connect_summary">Kurzer Impuls, wenn die Gegenseite einen ausgehenden Anruf annimmt</string>
+    <string name="settings_proximity">Näherungssensor</string>
+    <string name="settings_proximity_summary">Bildschirm aus, wenn das Telefon am Ohr ist (nur bei Hörmuschel)</string>
+    <string name="settings_section_system">System</string>
+    <string name="settings_system_calls">Anrufeinstellungen</string>
+    <string name="settings_system_calls_summary">Rufumleitung, Anklopfen, Rufnummer übermitteln, Mailbox (Einstellungen des Systems)</string>
+    <string name="settings_system_sim">SIM für Anrufe</string>
+    <string name="settings_system_sim_summary">Standard-SIM oder jedes Mal fragen</string>
+    <string name="settings_system_accessibility">Bedienungshilfen für Anrufe</string>
+    <string name="settings_system_accessibility_summary">RTT, TTY und Hörgeräte-Kompatibilität</string>
     <string name="settings_section_diagnosis">Diagnose</string>
     <string name="settings_logs">Protokoll</string>
     <string name="settings_logs_summary">Logs ansehen, Marker setzen, teilen. Rufnummern und Namen sind geschwärzt.</string>
@@ -199,6 +223,15 @@
     <string name="incall_reject_sms">Mit Nachricht ablehnen</string>
     <string name="incall_reject_sms_custom">Eigene Nachricht</string>
     <string name="incall_reject_sms_send">Ablehnen und senden</string>
+    <string name="incall_rtt_start">RTT (Text) starten</string>
+    <string name="incall_rtt_stop">RTT beenden</string>
+    <string name="incall_rtt_failed">RTT konnte nicht gestartet werden</string>
+    <string name="incall_rtt_input">Text</string>
+    <string name="incall_rtt_send">Senden</string>
+    <string name="incall_rtt_request_title">Text in Echtzeit (RTT)?</string>
+    <string name="incall_rtt_request_body">Die Gegenseite möchte zusätzlich zum Gespräch Text austauschen.</string>
+    <string name="incall_rtt_accept">Annehmen</string>
+    <string name="incall_rtt_decline">Ablehnen</string>
     <string name="incall_mute">Stumm</string>
     <string name="incall_keypad">Tastatur</string>
     <string name="incall_hold">Halten</string>

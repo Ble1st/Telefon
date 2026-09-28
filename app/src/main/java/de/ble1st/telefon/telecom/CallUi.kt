@@ -144,6 +144,10 @@ data class CallUi(
     val isCrossSim: Boolean = false,
     /** Ablehnen mit SMS möglich – `Call.reject(true, text)`, die SMS verschickt das System. */
     val canRespondViaText: Boolean = false,
+    /** RTT-Sitzung läuft (`PROPERTY_RTT`). */
+    val isRtt: Boolean = false,
+    /** Gegenseite kann RTT (`CAPABILITY_REMOTE_PARTY_SUPPORTS_RTT`) – dann bieten wir „RTT“ an. */
+    val remoteSupportsRtt: Boolean = false,
 ) {
     /** Gehört zu einer Konferenz – wird nicht als eigener Anruf angezeigt. */
     val isConferenceChild: Boolean get() = parentId != null
@@ -159,6 +163,9 @@ data class CallUi(
         private const val CAPABILITY_MUTE = 0x40
         // Call.Details.CAPABILITY_RESPOND_VIA_TEXT
         private const val CAPABILITY_RESPOND_VIA_TEXT = 0x20
+        // Call.Details.CAPABILITY_REMOTE_PARTY_SUPPORTS_RTT / PROPERTY_RTT
+        private const val CAPABILITY_REMOTE_PARTY_SUPPORTS_RTT = 0x10000000
+        private const val PROPERTY_RTT = 0x400
         // Call.Details.CAPABILITY_MERGE_CONFERENCE / SWAP_CONFERENCE / MANAGE_CONFERENCE /
         // SEPARATE_FROM_CONFERENCE / DISCONNECT_FROM_CONFERENCE
         private const val CAPABILITY_MERGE_CONFERENCE = 0x4
@@ -219,6 +226,8 @@ data class CallUi(
                 canTransferConsultative = raw.capabilities and CAPABILITY_TRANSFER_CONSULTATIVE != 0,
                 isCrossSim = raw.properties and PROPERTY_CROSS_SIM != 0,
                 canRespondViaText = raw.capabilities and CAPABILITY_RESPOND_VIA_TEXT != 0,
+                isRtt = raw.properties and PROPERTY_RTT != 0,
+                remoteSupportsRtt = raw.capabilities and CAPABILITY_REMOTE_PARTY_SUPPORTS_RTT != 0,
             )
         }
 

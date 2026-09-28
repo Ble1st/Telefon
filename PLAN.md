@@ -370,13 +370,37 @@ app/src/main/java/de/ble1st/telefon/
 | 14 | Dual-SIM: Kontakt öffnen → SIM 2 wählen → Nummer antippen | Anruf ohne Rückfrage über SIM 2 | `Kontakt-SIM für …: verwendet`, `sim=Kontakt-Standard` |
 | 15 | App neu starten, Einstellungen prüfen | Regeln/Vorlagen/Kontakt-SIM noch da | `Store: Filter-Regeln: …`, `Database: Datenbank bereit in … ms` |
 
-### Phase 7 – System-Integration und Komfort
+### Phase 7 – System-Integration und Komfort — 🔧 umgesetzt 2026-09-28, am Gerät noch nicht getestet
 - **Bluetooth (HFP), Android Auto, Wear:** läuft über Telecom. Nur testen und die Anzeige der Endpoints verbessern. `METADATA_IN_CALL_SERVICE_CAR_MODE_UI` nur, wenn wir eine Auto-Oberfläche bauen (vorerst nicht).
 - **Barrierefreiheit:** TalkBack-Semantik überall, große Trefferflächen, RTT (`Call.RttCall`, `isTtySupported`) als Minimalumsetzung, `ACTION_SHOW_CALL_ACCESSIBILITY_SETTINGS`.
 - **Adaptive Layouts** (Foldables, Querformat, ≥ 600dp: Liste und Details nebeneinander), Predictive Back.
 - **Shortcuts** (`ShortcutManager`: Favoriten dynamisch bzw. angeheftet), Glance-Widget für die Kurzwahl.
 - **Einstellungen:** Anrufeinstellungen des Systems (`ACTION_SHOW_CALL_SETTINGS`), Vibrieren beim Verbinden, Näherungssensor, Standard-SIM, SMS-Vorlagen.
 - **Visual Voicemail** (`VisualVoicemailService`) nur, wenn dein Netz es unterstützt. Das prüfen wir vorher, sonst entfällt es.
+
+**Umgesetzt 2026-09-28 (Abweichungen fett):**
+- **Bluetooth/Auto/Wear:** nichts Neues gebaut – läuft über Telecom. Bluetooth-Gerätenamen zeigt die Audio-Auswahl seit Phase 2 an (bereinigt). Keine Auto-Oberfläche.
+- **RTT (Minimalumsetzung):** `RttSessions` liest `Call.RttCall` auf einem eigenen Thread. Der Verlauf erscheint statt Foto und Name, eigener Text geht **zeilenweise** raus (kein Tippen in Echtzeit). „RTT starten“ gibt es nur, wenn die Gegenseite RTT meldet (`CAPABILITY_REMOTE_PARTY_SUPPORTS_RTT`). Anfragen der Gegenseite kommen als Dialog, „RTT beenden“ ruft `stopRtt`. Der Text wird nie geloggt, nur Längen. Link zu den Bedienungshilfen für Anrufe (`ACTION_SHOW_CALL_ACCESSIBILITY_SETTINGS`).
+- **TalkBack:** Klick-Beschreibungen („Aktionen anzeigen“, „Kontakt öffnen“, „Anrufen“) und der Zustand aufgeklappt/zugeklappt in der Anrufliste. Wähltasten, Anruftasten und Wischen waren schon seit Phase 2/3 beschriftet.
+- **Adaptiv:** Kontakte ab 600 dp als Liste und Kontakt nebeneinander. Der Anrufbildschirm im Querformat mit wenig Höhe (< 560 dp) nutzt zwei Spalten (Anrufer links, Steuerung rechts, scrollbar). Predictive Back war schon seit Phase 0 an (`enableOnBackInvokedCallback`).
+- **Shortcuts:** bis zu 4 Favoriten als dynamische Shortcuts (langer Druck aufs App-Symbol), aktualisiert bei jedem Start der App. Favoriten mit mehreren Nummern ohne Standardnummer entfallen. Jede Nummer lässt sich im Kontakt „Auf Startbildschirm“ anheften. Ziel ist die **nicht exportierte** `ShortcutCallActivity` (der Launcher startet sie im Namen der App), ein fremder Intent kann also weiterhin nicht ohne Tippen wählen. **Kein Glance-Widget** – angeheftete Verknüpfungen erfüllen die Kurzwahl ohne zusätzliche Bibliothek.
+- **Einstellungen:** „Vibrieren beim Verbinden“ (kurzer Impuls bei ausgehend DIALING/CONNECTING → ACTIVE, Vorgabe aus), „Näherungssensor“ (Vorgabe an; aus = Bildschirm bleibt am Ohr an), Links zu Anrufeinstellungen, SIM für Anrufe (`ACTION_CHANGE_PHONE_ACCOUNTS`) und Bedienungshilfen. Beide Schalter liegen in der verschlüsselten DB. SMS-Vorlagen gibt es seit Phase 6.
+- **Visual Voicemail nicht umgesetzt:** Laut Plan nur, wenn dein Netz es unterstützt – bitte klären, welcher Anbieter und ob dort VVM (OMTP/CVVM) angeboten wird.
+
+**Testkarte Phase 7:**
+| # | Aktion | Erwartet | Log |
+|---|---|---|---|
+| 1 | Kontakt mit Stern (eine Nummer oder Standardnummer), App öffnen, dann langer Druck aufs App-Symbol | Favorit als Shortcut, Antippen ruft direkt an | `Shortcuts: 1 Favoriten-Shortcut(s) gesetzt`, `ShortcutCall: Kurzwahl angetippt (fav)`, `placeCall` |
+| 2 | Kontakt → Symbol „Auf Startbildschirm“ bei einer Nummer | Launcher-Dialog, danach ruft das Symbol an | `Angeheftete Verknüpfung angefragt: true`, `Kurzwahl angetippt (pin)` |
+| 3 | Stern entfernen, App erneut öffnen | Shortcut verschwindet aus dem Menü (angeheftete bleiben) | `0 Favoriten-Shortcut(s)` |
+| 4 | Einstellungen → Vibrieren beim Verbinden an, jemanden anrufen, der annimmt | kurzer Impuls beim Annehmen | `ConnectFeedback: id=… verbunden → Vibration` |
+| 5 | Näherungssensor aus, Gespräch, Sensor abdecken | Bildschirm bleibt an; wieder an → geht aus | `Näherungssensor frei (… abgeschaltet)` bzw. `Näherungssensor aktiv` |
+| 6 | Einstellungen → Anrufeinstellungen / SIM für Anrufe / Bedienungshilfen | jeweilige Systemseite öffnet sich | `System-Einstellung android.telecom.action.…` |
+| 7 | Gespräch im Querformat | zwei Spalten, alle Knöpfe erreichbar | — |
+| 8 | Foldable offen oder Tablet: Kontakte | Liste links, Kontakt rechts nach Antippen | — |
+| 9 | TalkBack an: Anrufliste Eintrag fokussieren | „… aufgeklappt/zugeklappt, Doppeltippen, um Aktionen anzuzeigen“ | — |
+| 10 | RTT (nur mit Netz/Gegenstelle mit RTT, z. B. zweites Gerät mit RTT an): im Gespräch „RTT (Text) starten“, Text senden | Verlauf erscheint, Gegenseite sieht den Text | `Befehl sendRttRequest`, `Rtt: id=… RTT aktiv`, `… Zeichen gesendet` |
+| 11 | Bluetooth-Headset/Auto verbinden, Gespräch | Audio-Auswahl zeigt den Gerätenamen, Umschalten geht | `Audio-Ausgang gewechselt → …` |
 
 ### Phase 8 – Härtung und Audit
 - Alle exportierten Komponenten prüfen: jede mit Bind- bzw. Broadcast-Permission oder ohne Export.

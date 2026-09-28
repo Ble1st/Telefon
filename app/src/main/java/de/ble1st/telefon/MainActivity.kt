@@ -1,5 +1,9 @@
 package de.ble1st.telefon
 
+import androidx.lifecycle.lifecycleScope
+import de.ble1st.telefon.shortcuts.FavoriteShortcuts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -71,6 +75,12 @@ class MainActivity : ComponentActivity() {
                 TelefonNavHost(vm)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Favoriten können sich außerhalb der App geändert haben (Stern in der Kontakte-App).
+        lifecycleScope.launch(Dispatchers.IO) { FavoriteShortcuts.updateDynamic(applicationContext) }
     }
 
     override fun onNewIntent(intent: Intent) {
