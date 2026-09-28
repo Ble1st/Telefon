@@ -1,0 +1,59 @@
+<resources>
+    <string name="app_name">Telefon</string>
+
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_more">Mehr</string>
+    <string name="action_back">Zurück</string>
+    <string name="action_settings">Einstellungen</string>
+
+    <!-- Hauptnavigation -->
+    <string name="nav_favorites">Favoriten</string>
+    <string name="nav_calllog">Anrufliste</string>
+    <string name="nav_contacts">Kontakte</string>
+    <string name="nav_dialpad">Wählen</string>
+    <string name="placeholder_phase">Kommt in Phase %1$d</string>
+    <string name="placeholder_favorites">Favoriten und häufige Kontakte</string>
+    <string name="placeholder_calllog">Anrufliste mit verpassten Anrufen und Rückruf</string>
+    <string name="placeholder_contacts">Kontakte mit Suche</string>
+    <string name="placeholder_dialpad">Wähltastatur mit SIM-Auswahl und T9-Suche</string>
+
+    <!-- Einstellungen -->
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_section_status">Status</string>
+    <string name="settings_default_dialer">Standard-Telefon-App</string>
+    <string name="settings_screening">Anruf-Filter (Call Screening)</string>
+    <string name="settings_fsi">Vollbild bei eingehenden Anrufen</string>
+    <string name="status_yes">Ja</string>
+    <string name="status_no">Nein</string>
+    <string name="status_role_setup_later">Die Einrichtung kommt in Phase 1.</string>
+    <string name="settings_section_diagnosis">Diagnose</string>
+    <string name="settings_logs">Protokoll</string>
+    <string name="settings_logs_summary">Logs ansehen, Marker setzen, teilen. Rufnummern und Namen sind geschwärzt.</string>
+    <string name="settings_section_about">Über</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_license">Freie Software unter der GNU GPL v3. Keine Internet-Berechtigung, kein Tracking.</string>
+
+    <!-- Logs -->
+    <string name="logs_title">Protokoll</string>
+    <string name="logs_marker_set">Marker setzen</string>
+    <string name="logs_marker_confirm">Setzen</string>
+    <string name="logs_marker_explanation">Wird als USER MARK ins Log geschrieben, z. B. „Jetzt kommt der Testanruf“. Rufnummern im Text werden geschwärzt.</string>
+    <string name="logs_export_failed">Export fehlgeschlagen: %1$s</string>
+    <string name="logs_share">Logs teilen</string>
+    <string name="logs_recording_level">Aufzeichnungs-Level</string>
+    <string name="logs_crash_tests">Absturz-Tests</string>
+    <string name="logs_crash_confirm_title">%1$s auslösen?</string>
+    <string name="logs_crash_confirm_body">%1$s\n\nDie App wird dabei beendet. Danach neu starten und das Log prüfen.</string>
+    <string name="logs_crash_confirm">Abstürzen lassen</string>
+    <string name="logs_no_file">Keine Log-Datei</string>
+    <string name="logs_file_entry">%1$s  (%2$d KiB)</string>
+    <string name="logs_file_entry_current">%1$s  • aktuell</string>
+    <string name="logs_filter_level_description">Mindest-Level: %1$s</string>
+    <string name="logs_filter_level_from">ab %1$s</string>
+    <string name="logs_filter_module">Modul</string>
+    <string name="logs_filter_search">Suche</string>
+    <string name="logs_follow">Live mitlaufen</string>
+    <string name="logs_no_matching_lines">Keine passenden Zeilen</string>
+    <string name="crash_kotlin_label">Kotlin-Absturz</string>
+    <string name="crash_kotlin_explanation">Wirft eine Exception auf dem Main-Thread. Erwartet: UNCAUGHT EXCEPTION im Log, beim nächsten Start Prozessende CRASH.</string>
+</resources>

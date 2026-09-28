@@ -1,0 +1,6 @@
+<resources>
+    <!-- Nur Fenster-Theme bis Compose zeichnet; die UI läuft über ui/theme/Theme.kt. -->
+    <style name="Theme.Telefon" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/surface_light</item>
+    </style>
+</resources>

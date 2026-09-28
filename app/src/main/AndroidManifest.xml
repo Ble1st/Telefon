@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Kein Internet – die Telefon-App ist reine Oberfläche für die Anrufe des Systems und hat
+         nichts ins Netz zu schicken. Entfernt auch INTERNET, das eine Bibliothek per Manifest-Merge
+         einschleppen würde (Prüfung: aapt2 dump permissions, siehe PLAN.md Phase 0). -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+
+    <!-- Ohne Telefonie ist eine Telefon-App wertlos. -->
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="true"
+        tools:ignore="UnnecessaryRequiredFeature" />
+
+    <!-- Die Berechtigungen und Services für ROLE_DIALER (InCallService, DIAL-Filter …) kommen
+         erst mit Phase 1 dazu. -->
+
+    <!-- intentMatchingFlags: Android 16 „Safer Intents“ – explizite Intents müssen zum Filter der
+         Zielkomponente passen, Intents ohne Action treffen keinen Filter. Unter Android 15 wird das
+         Attribut ignoriert (tools:targetApi); dort sind die Filter ohnehin eng gehalten. -->
+    <application
+        android:name=".TelefonApp"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:intentMatchingFlags="enforceIntentFilter"
+        tools:targetApi="36"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Telefon">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Telefon">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Nur für den Log-Export (ZIP im Cache → Share-Sheet). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_provider_paths" />
+        </provider>
+    </application>
+</manifest>
