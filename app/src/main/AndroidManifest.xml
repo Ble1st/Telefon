@@ -14,8 +14,15 @@
         android:required="true"
         tools:ignore="UnnecessaryRequiredFeature" />
 
-    <!-- Die Berechtigungen und Services für ROLE_DIALER (InCallService, DIAL-Filter …) kommen
-         erst mit Phase 1 dazu. -->
+    <!-- Was eine Standard-Telefon-App braucht. Die Rolle DIALER vergibt viele davon automatisch;
+         die Einrichtung fragt nur, was dann noch fehlt. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <!-- intentMatchingFlags: Android 16 „Safer Intents“ – explizite Intents müssen zum Filter der
          Zielkomponente passen, Intents ohne Action treffen keinen Filter. Unter Android 15 wird das
@@ -42,7 +49,68 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- ROLE_DIALER setzt voraus, dass ACTION_DIAL ohne und mit tel: behandelt wird.
+                 Fremde Wähl-Intents füllen nur die Wähltastatur vor (DialIntentParser), gewählt
+                 wird nie ohne Tippen. -->
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tel" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tel" />
+                <data android:scheme="voicemail" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.CALL_BUTTON" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
+
+        <!-- Anruf-Bildschirm: nur vom eigenen InCallService gestartet, daher nicht exportiert.
+             Eigene Task, nicht in den Recents, über dem Sperrbildschirm (siehe InCallActivity). -->
+        <activity
+            android:name=".ui.incall.InCallActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity="de.ble1st.telefon.incall"
+            android:theme="@style/Theme.Telefon"
+            android:turnScreenOn="true" />
+
+        <!-- Die Anruf-Oberfläche für Telecom. MUSS exportiert sein (sonst scheitert das Binden und
+             Android fällt auf die System-App zurück); geschützt über BIND_INCALL_SERVICE, das nur
+             das System hält. IN_CALL_SERVICE_RINGING kommt erst mit dem eigenen Klingelton (Phase 2) –
+             bis dahin klingelt Telecom. -->
+        <service
+            android:name=".telecom.TelefonInCallService"
+            android:exported="true"
+            android:permission="android.permission.BIND_INCALL_SERVICE">
+            <meta-data
+                android:name="android.telecom.IN_CALL_SERVICE_UI"
+                android:value="true" />
+            <intent-filter>
+                <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
+
+        <!-- Anruf-Filter (ROLE_CALL_SCREENING), nur vom System bindbar. -->
+        <service
+            android:name=".telecom.TelefonScreeningService"
+            android:exported="true"
+            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
 
         <!-- Nur für den Log-Export (ZIP im Cache → Share-Sheet). -->
         <provider

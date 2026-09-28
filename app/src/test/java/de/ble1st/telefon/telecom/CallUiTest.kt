@@ -1,0 +1,109 @@
+package de.ble1st.telefon.telecom
+
+import android.telecom.Call
+import android.telecom.Connection
+import android.telecom.TelecomManager
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Die SDK-Konstanten werden beim Kompilieren eingesetzt – diese Tests prüfen also die festen Werte
+ * in [CallState]/[CallUi] gegen die echten Werte aus android.jar (API 37).
+ */
+class CallUiTest {
+    private fun raw(
+        state: Int = Call.STATE_RINGING,
+        direction: Int = Call.Details.DIRECTION_INCOMING,
+        number: String? = "+49 170 1234567",
+        presentation: Int = TelecomManager.PRESENTATION_ALLOWED,
+        netName: String? = null,
+        netNamePresentation: Int = TelecomManager.PRESENTATION_ALLOWED,
+        contact: String? = null,
+        caps: Int = 0,
+        verification: Int = Connection.VERIFICATION_STATUS_NOT_VERIFIED,
+        scheme: String = "tel",
+    ) = RawCall(
+        id = "TC@1", state = state, direction = direction, handleScheme = scheme, handleNumber = number,
+        handlePresentation = presentation, callerDisplayName = netName, callerDisplayNamePresentation = netNamePresentation,
+        contactDisplayName = contact, connectTimeMillis = 0, capabilities = caps, verificationStatus = verification,
+        disconnectCode = null, disconnectLabel = null,
+    )
+
+    @Test
+    fun stateConstantsMatchSdk() {
+        assertEquals(CallState.NEW, CallState.fromTelecom(Call.STATE_NEW))
+        assertEquals(CallState.DIALING, CallState.fromTelecom(Call.STATE_DIALING))
+        assertEquals(CallState.RINGING, CallState.fromTelecom(Call.STATE_RINGING))
+        assertEquals(CallState.HOLDING, CallState.fromTelecom(Call.STATE_HOLDING))
+        assertEquals(CallState.ACTIVE, CallState.fromTelecom(Call.STATE_ACTIVE))
+        assertEquals(CallState.DISCONNECTED, CallState.fromTelecom(Call.STATE_DISCONNECTED))
+        assertEquals(CallState.SELECT_PHONE_ACCOUNT, CallState.fromTelecom(Call.STATE_SELECT_PHONE_ACCOUNT))
+        assertEquals(CallState.CONNECTING, CallState.fromTelecom(Call.STATE_CONNECTING))
+        assertEquals(CallState.DISCONNECTING, CallState.fromTelecom(Call.STATE_DISCONNECTING))
+        assertEquals(CallState.PULLING_CALL, CallState.fromTelecom(Call.STATE_PULLING_CALL))
+        assertEquals(CallState.AUDIO_PROCESSING, CallState.fromTelecom(Call.STATE_AUDIO_PROCESSING))
+        assertEquals(CallState.SIMULATED_RINGING, CallState.fromTelecom(Call.STATE_SIMULATED_RINGING))
+        assertEquals(CallState.UNKNOWN, CallState.fromTelecom(99))
+    }
+
+    @Test
+    fun verificationConstantsMatchSdk() {
+        assertEquals(NumberVerification.PASSED, NumberVerification.fromTelecom(Connection.VERIFICATION_STATUS_PASSED))
+        assertEquals(NumberVerification.FAILED, NumberVerification.fromTelecom(Connection.VERIFICATION_STATUS_FAILED))
+        assertEquals(NumberVerification.NOT_VERIFIED, NumberVerification.fromTelecom(Connection.VERIFICATION_STATUS_NOT_VERIFIED))
+    }
+
+    @Test
+    fun capabilityAndDirectionConstantsMatchSdk() {
+        val ui = CallUi.from(raw(caps = Call.Details.CAPABILITY_HOLD or Call.Details.CAPABILITY_MUTE, direction = Call.Details.DIRECTION_OUTGOING))
+        assertTrue(ui.canHold)
+        assertTrue(ui.canMute)
+        assertEquals(CallDirection.OUTGOING, ui.direction)
+        assertFalse(CallUi.from(raw(caps = Call.Details.CAPABILITY_SUPPORT_HOLD)).canHold)
+        assertEquals(CallDirection.INCOMING, CallUi.from(raw()).direction)
+        assertEquals(CallDirection.UNKNOWN, CallUi.from(raw(direction = Call.Details.DIRECTION_UNKNOWN)).direction)
+    }
+
+    @Test
+    fun numberIsSanitized() {
+        assertEquals("+491701234567", CallUi.from(raw()).number)
+    }
+
+    @Test
+    fun restrictedPresentationHidesNumber() {
+        val ui = CallUi.from(raw(presentation = TelecomManager.PRESENTATION_RESTRICTED))
+        assertEquals("", ui.number)
+        assertTrue(ui.numberHidden)
+    }
+
+    @Test
+    fun contactNameWinsOverNetworkName() {
+        assertEquals("Erika", CallUi.from(raw(contact = "Erika", netName = "ACME Corp")).name)
+        assertEquals("ACME Corp", CallUi.from(raw(netName = "ACME Corp")).name)
+    }
+
+    @Test
+    fun networkNameOnlyWhenPresentationAllows() {
+        assertNull(CallUi.from(raw(netName = "Geheim", netNamePresentation = TelecomManager.PRESENTATION_RESTRICTED)).name)
+    }
+
+    @Test
+    fun spoofedNetworkNameIsCleanedAndFlagged() {
+        val ui = CallUi.from(raw(netName = "Pаy‮pal"))
+        assertEquals("Pаypal", ui.name)
+        assertTrue(ui.nameSuspicious)
+    }
+
+    @Test
+    fun blankNamesBecomeNull() {
+        assertNull(CallUi.from(raw(contact = "  ", netName = "​")).name)
+    }
+
+    @Test
+    fun voicemailScheme() {
+        assertTrue(CallUi.from(raw(scheme = "voicemail", number = "")).isVoicemail)
+    }
+}

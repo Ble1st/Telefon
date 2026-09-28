@@ -3,7 +3,6 @@ package de.ble1st.telefon.ui.nav
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Contacts
-import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Contacts
@@ -25,10 +24,34 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import android.app.role.RoleManager
+import android.content.Intent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import de.ble1st.telefon.telecom.CallRepository
+import de.ble1st.telefon.ui.incall.InCallActivity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.ble1st.telefon.MainViewModel
 import de.ble1st.telefon.R
+import de.ble1st.telefon.telecom.DialerRoles
 import de.ble1st.telefon.log.TLog
 import de.ble1st.telefon.ui.logs.LogsScreen
+import de.ble1st.telefon.ui.dial.DialScreen
 import de.ble1st.telefon.ui.placeholder.PlaceholderScreen
+import de.ble1st.telefon.ui.setup.SetupScreen
 import de.ble1st.telefon.ui.settings.SettingsScreen
 
 private object Routes {
@@ -38,6 +61,7 @@ private object Routes {
     const val DIALPAD = "dialpad"
     const val SETTINGS = "settings"
     const val LOGS = "logs"
+    const val SETUP = "setup"
 }
 
 private enum class TopLevel(
@@ -57,10 +81,26 @@ private enum class TopLevel(
  * jede feste Ausrichtung, das Layout muss also adaptiv sein.
  */
 @Composable
-fun TelefonNavHost(nav: NavHostController = rememberNavController()) {
+fun TelefonNavHost(vm: MainViewModel, nav: NavHostController = rememberNavController()) {
+    val context = LocalContext.current
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val topLevel = TopLevel.entries.firstOrNull { it.route == currentRoute }
+    val dialRequest by vm.dialRequest.collectAsStateWithLifecycle()
+
+    // Wähl-Intent einer anderen App → Wähltastatur (nur vorbefüllen, nie selbst wählen).
+    LaunchedEffect(dialRequest) {
+        if (dialRequest != null && currentRoute != Routes.DIALPAD) nav.navigate(Routes.DIALPAD) { launchSingleTop = true }
+    }
+    // Nicht (mehr) Standard-Telefon-App → Einrichtung zeigen, außer du hast „Später“ gewählt.
+    LifecycleResumeEffect(Unit) {
+        val held = runCatching { DialerRoles.isHeld(context, RoleManager.ROLE_DIALER) }.getOrDefault(false)
+        if (!held && !vm.setupDismissed && nav.currentDestination?.route != Routes.SETUP) {
+            TLog.i("Nav", "Nicht Standard-Telefon-App → Einrichtung")
+            nav.navigate(Routes.SETUP) { launchSingleTop = true }
+        }
+        onPauseOrDispose { }
+    }
 
     val openSettings = { nav.navigate(Routes.SETTINGS) }
     val openDialpad = { nav.navigate(Routes.DIALPAD) }
@@ -77,10 +117,23 @@ fun TelefonNavHost(nav: NavHostController = rememberNavController()) {
                 PlaceholderScreen(R.string.nav_contacts, R.string.placeholder_contacts, phase = 4, Icons.Outlined.Contacts, openSettings, openDialpad)
             }
             composable(Routes.DIALPAD) {
-                PlaceholderScreen(R.string.nav_dialpad, R.string.placeholder_dialpad, phase = 3, Icons.Filled.Dialpad, onBack = { nav.popBackStack() })
+                DialScreen(prefill = dialRequest, onBack = {
+                    vm.dialRequest.value = null
+                    nav.popBackStack()
+                })
             }
             composable(Routes.SETTINGS) {
-                SettingsScreen(onBack = { nav.popBackStack() }, onOpenLogs = { nav.navigate(Routes.LOGS) })
+                SettingsScreen(
+                    onBack = { nav.popBackStack() },
+                    onOpenLogs = { nav.navigate(Routes.LOGS) },
+                    onOpenSetup = { nav.navigate(Routes.SETUP) },
+                )
+            }
+            composable(Routes.SETUP) {
+                SetupScreen(onDone = {
+                    vm.setupDismissed = true
+                    if (!nav.popBackStack()) nav.navigate(Routes.CALLLOG)
+                })
             }
             composable(Routes.LOGS) {
                 LogsScreen(onBack = { nav.popBackStack() })
@@ -115,6 +168,30 @@ fun TelefonNavHost(nav: NavHostController = rememberNavController()) {
             }
         },
     ) {
-        host()
+        val calls by CallRepository.calls.collectAsStateWithLifecycle()
+        val inCall = calls.any { !it.state.isEnded }
+        Column {
+            if (inCall) ReturnToCallBanner()
+            // Das Banner hat die Statusleiste schon eingerückt – darunter nicht noch einmal.
+            Box(Modifier.weight(1f).then(if (inCall) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) { host() }
+        }
+    }
+}
+
+/**
+ * Weg zurück in einen laufenden Anruf, solange es noch keine Anruf-Benachrichtigung gibt (Phase 2).
+ */
+@Composable
+private fun ReturnToCallBanner() {
+    val context = LocalContext.current
+    FilledTonalButton(
+        onClick = {
+            TLog.i("Nav", "Zurück zum Anruf")
+            context.startActivity(Intent(context, InCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        },
+        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Icon(Icons.Filled.Call, contentDescription = null)
+        Text("  " + stringResource(R.string.nav_return_to_call))
     }
 }

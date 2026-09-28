@@ -11,11 +11,11 @@
     <string name="nav_calllog">Anrufliste</string>
     <string name="nav_contacts">Kontakte</string>
     <string name="nav_dialpad">Wählen</string>
+    <string name="nav_return_to_call">Zurück zum Anruf</string>
     <string name="placeholder_phase">Kommt in Phase %1$d</string>
     <string name="placeholder_favorites">Favoriten und häufige Kontakte</string>
     <string name="placeholder_calllog">Anrufliste mit verpassten Anrufen und Rückruf</string>
     <string name="placeholder_contacts">Kontakte mit Suche</string>
-    <string name="placeholder_dialpad">Wähltastatur mit SIM-Auswahl und T9-Suche</string>
 
     <!-- Einstellungen -->
     <string name="settings_title">Einstellungen</string>
@@ -25,13 +25,61 @@
     <string name="settings_fsi">Vollbild bei eingehenden Anrufen</string>
     <string name="status_yes">Ja</string>
     <string name="status_no">Nein</string>
-    <string name="status_role_setup_later">Die Einrichtung kommt in Phase 1.</string>
+    <string name="settings_setup">Einrichtung</string>
+    <string name="settings_setup_summary">Standard-Telefon-App, Anruf-Filter, Berechtigungen, Vollbild</string>
     <string name="settings_section_diagnosis">Diagnose</string>
     <string name="settings_logs">Protokoll</string>
     <string name="settings_logs_summary">Logs ansehen, Marker setzen, teilen. Rufnummern und Namen sind geschwärzt.</string>
     <string name="settings_section_about">Über</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_license">Freie Software unter der GNU GPL v3. Keine Internet-Berechtigung, kein Tracking.</string>
+
+    <!-- Einrichtung -->
+    <string name="setup_title">Einrichtung</string>
+    <string name="setup_intro">Damit Telefon deine Anrufe übernehmen kann, braucht es ein paar Freigaben. Notrufe wickelt weiterhin die vorinstallierte Telefon-App ab.</string>
+    <string name="setup_dialer_title">Standard-Telefon-App</string>
+    <string name="setup_dialer_body">Telefon zeigt eingehende und laufende Anrufe an. Die Anrufe selbst führt weiterhin das System – die App hat keinen Internetzugang. Zurückwechseln geht jederzeit unter Einstellungen → Apps → Standard-Apps.</string>
+    <string name="setup_dialer_action">Festlegen</string>
+    <string name="setup_screening_title">Anruf-Filter</string>
+    <string name="setup_screening_body">Erlaubt, Anrufe unbekannter Nummern vor dem Klingeln zu prüfen (Spam, gefälschte Nummern). Noch lässt der Filter alles durch; die Regeln kommen später.</string>
+    <string name="setup_screening_action">Erlauben</string>
+    <string name="setup_permissions_title">Berechtigungen</string>
+    <string name="setup_permissions_body">Kontakte (Namen anzeigen), Anrufliste, Telefonstatus (SIM-Auswahl), Anrufe tätigen und Benachrichtigungen. Die Standard-Telefon-App bekommt viele davon automatisch.</string>
+    <string name="setup_permissions_action">Erteilen</string>
+    <string name="setup_fsi_title">Vollbild bei Anrufen</string>
+    <string name="setup_fsi_body">Zeigt eingehende Anrufe auch bei gesperrtem Bildschirm groß an. Wird ab Phase 2 genutzt.</string>
+    <string name="setup_fsi_action">Einstellung öffnen</string>
+    <string name="setup_done">Fertig</string>
+    <string name="setup_later">Später</string>
+
+    <!-- Wählen (minimal, Phase 1) -->
+    <string name="dial_number">Rufnummer</string>
+    <string name="dial_voicemail">Mailbox</string>
+    <string name="dial_call">Anrufen</string>
+    <string name="dial_phase_hint">Einfache Eingabe zum Testen – die Wähltastatur kommt in Phase 3.</string>
+    <string name="dial_empty">Keine Nummer eingegeben</string>
+    <string name="dial_no_permission">Berechtigung „Anrufe tätigen“ fehlt – siehe Einrichtung</string>
+    <string name="dial_failed">Anruf konnte nicht gestartet werden</string>
+
+    <!-- Anruf-Bildschirm -->
+    <string name="incall_unknown_caller">Unbekannt</string>
+    <string name="incall_voicemail">Mailbox</string>
+    <string name="incall_state_ringing">Eingehender Anruf</string>
+    <string name="incall_state_dialing">Wird angerufen …</string>
+    <string name="incall_state_active">Verbunden</string>
+    <string name="incall_state_holding">Gehalten</string>
+    <string name="incall_state_ended">Beendet</string>
+    <string name="incall_state_select_account">SIM wählen …</string>
+    <string name="incall_answer">Annehmen</string>
+    <string name="incall_decline">Ablehnen</string>
+    <string name="incall_hangup">Auflegen</string>
+    <plurals name="incall_more_calls">
+        <item quantity="one">+ %1$d weiterer Anruf</item>
+        <item quantity="other">+ %1$d weitere Anrufe</item>
+    </plurals>
+    <string name="incall_verification_passed">Nummer vom Netz bestätigt</string>
+    <string name="incall_verification_failed">Achtung: Nummer möglicherweise gefälscht</string>
+    <string name="incall_name_suspicious">Achtung: Name enthält ähnlich aussehende Zeichen</string>
 
     <!-- Logs -->
     <string name="logs_title">Protokoll</string>

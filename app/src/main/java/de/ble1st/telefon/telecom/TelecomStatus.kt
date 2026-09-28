@@ -26,6 +26,8 @@ data class TelecomStatus(
     val interruptionFilter: String,
     val permissions: Map<String, Boolean>,
 ) {
+    fun missingPermissions(): List<String> = permissions.filterValues { !it }.keys.toList()
+
     fun describe(): String = buildString {
         appendLine("Rolle DIALER: $holdsDialerRole, Rolle CALL_SCREENING: $holdsScreeningRole")
         appendLine("Standard-Dialer laut Telecom: $defaultDialerPackage, System-Dialer: $systemDialerPackage")

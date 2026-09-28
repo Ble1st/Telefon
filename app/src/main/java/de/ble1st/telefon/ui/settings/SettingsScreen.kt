@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,7 +38,7 @@ import de.ble1st.telefon.telecom.TelecomStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenLogs: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onOpenLogs: () -> Unit, onOpenSetup: () -> Unit) {
     val context = LocalContext.current
     var status by remember { mutableStateOf<TelecomStatus?>(null) }
     // Nach Rückkehr aus den System-Einstellungen (Standard-Apps) neu lesen.
@@ -64,12 +65,11 @@ fun SettingsScreen(onBack: () -> Unit, onOpenLogs: () -> Unit) {
             StatusItem(R.string.settings_default_dialer, status?.holdsDialerRole)
             StatusItem(R.string.settings_screening, status?.holdsScreeningRole)
             StatusItem(R.string.settings_fsi, status?.canUseFullScreenIntent)
-            Text(
-                stringResource(R.string.status_role_setup_later),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
+            ListItem(
+                supportingContent = { Text(stringResource(R.string.settings_setup_summary)) },
+                leadingContent = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onOpenSetup),
+            ) { Text(stringResource(R.string.settings_setup)) }
 
             SectionHeader(R.string.settings_section_diagnosis)
             ListItem(

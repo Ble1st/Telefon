@@ -125,7 +125,7 @@ app/src/main/java/de/ble1st/telefon/
 | 8 | Querformat, Dunkelmodus, Schriftgröße max. | Nichts abgeschnitten, Leiste bzw. Rail passt | – |
 | 9 | Screenshot | geht (Debug); im Release gesperrt | – |
 
-### Phase 1 – Rolle und erste Bindung (der Kern-Risikotest)
+### Phase 1 – Rolle und erste Bindung (der Kern-Risikotest) — 🔧 umgesetzt 2026-09-28 (Build, 53 Unit-Tests und Lint grün), am Gerät noch nicht getestet
 - Manifest:
   - `ACTION_DIAL` (ohne Daten und mit `tel:`), `ACTION_VIEW` für `tel:`/`voicemail:`, `CALL_BUTTON`,
   - InCallService (`BIND_INCALL_SERVICE`, **exported=true**, `IN_CALL_SERVICE_UI`, `IN_CALL_SERVICE_RINGING`),
@@ -138,12 +138,35 @@ app/src/main/java/de/ble1st/telefon/
 - `TelefonInCallService` + `CallRepository` in minimaler Form. Alles wird geloggt, Anrufe werden nur in einer einfachen Activity angezeigt, dazu die Knöpfe Annehmen, Ablehnen, Auflegen.
 - `DialIntentParser`: `tel:`-URIs aus fremden Intents strikt parsen, nur Ziffern, `+ * # , ;` erlauben. Unit-Tests.
 
-**Testkarte:**
-- Rolle setzen → Samsung zeigt „Telefon“ als Standard.
-- Vom Zweitgerät anrufen → unsere Activity erscheint (bei entsperrtem Gerät), Annehmen und Auflegen funktionieren.
-- Ausgehender Anruf über eine minimale Nummerneingabe.
-- Log: `onBind`, `onCallAdded`, Zustandswechsel `RINGING → ACTIVE → DISCONNECTED`, Disconnect-Cause.
-- Rolle zurück auf Samsung → Log zeigt den Wechsel.
+**Umgesetzt (Abweichungen vom Plan fett):**
+- `telecom/TelefonInCallService`: jeder Callback in `safe {}`, `onBind` gibt immer den Binder der Oberklasse zurück, Audio-Callbacks (Endpoint/Mute) werden schon protokolliert und gespeichert. Startet `ui/incall/InCallActivity` direkt (InCallService darf Activities aus dem Hintergrund starten).
+- `telecom/CallRepository`: einziger Zugriff auf `android.telecom.Call`, `StateFlow<List<CallUi>>`, Befehle Annehmen/Ablehnen (`REJECT_REASON_DECLINED`)/Auflegen, Callback-Logging (Details nur bei Änderung).
+- `telecom/CallUi` + `RawCall`: Abbild ohne Android, Konstanten per Test gegen android.jar geprüft; Nummer und Namen bereinigt, Kontaktname vor Netz-Name, Netz-Name nur bei `PRESENTATION_ALLOWED`, Homoglyphen-Hinweis, STIR/SHAKEN.
+- `telecom/CallDescriber`: vollständige, geschwärzte Logzeilen (Capabilities/Properties als Klartext, Extras nur als Schlüssel, PhoneAccount-ID gehasht).
+- `telecom/TelefonScreeningService`: lässt alles durch, protokolliert, antwortet immer (finally).
+- Einrichtung (`ui/setup`): Rolle DIALER → Rolle CALL_SCREENING → fehlende Berechtigungen → Vollbild-Einstellung; öffnet sich bei jedem Fortsetzen, solange die App nicht Standard ist und du nicht „Später“/Zurück gewählt hast.
+- `dial/DialIntentParser` (DIAL, VIEW `tel:`/`voicemail:`, CALL_BUTTON; wählt nie selbst) + minimale Nummerneingabe (`ui/dial/DialScreen`) → `OutgoingCalls.place` → `placeCall`.
+- **Ohne `IN_CALL_SERVICE_RINGING`**: Bis zum eigenen Klingelton (Phase 2) klingelt Telecom – sonst wären eingehende Anrufe stumm.
+- **Keine Anruf-Benachrichtigung** bis Phase 2; als Weg zurück in den Anruf gibt es das Banner „Zurück zum Anruf“ in der Hauptansicht.
+- **`ACTION_DEFAULT_DIALER_CHANGED` nur dynamisch** in der MainActivity registriert (Manifest-Empfänger bekommen implizite Broadcasts nicht); maßgeblich ist der RoleManager-Stand bei jedem onResume.
+
+**Testkarte Phase 1** (Zweitgerät als Anrufer nötig; vorher Marker setzen erleichtert das Lesen):
+| # | Aktion | Erwartet | Log |
+|---|---|---|---|
+| 1 | App frisch starten | Einrichtung öffnet sich | `Nicht Standard-Telefon-App → Einrichtung`, `Status (resume): dialer=false …` |
+| 2 | Schritt 1 „Festlegen“ | System-Dialog, Telefon wählen → Schritt 1 ✓ | `Fordere Rolle DIALER an`, `Rollen-Dialog beendet, resultCode=-1`, `dialer=true` |
+| 3 | Schritt 2 „Erlauben“ | Dialog Anruf-Filter/Spam-App → ✓ | `resultCode=-1`, `screening=true` |
+| 4 | Schritt 3 / 4 | fehlende Berechtigungen erteilen; Vollbild-Einstellung öffnet sich | `Berechtigungs-Dialog: …` |
+| 5 | Samsung-Einstellungen → Standard-Apps → Telefon-App | zeigt „Telefon“ | beim nächsten Start im Kopf: `Rolle DIALER: true`, `Standard-Dialer laut Telecom: de.ble1st.telefon` |
+| 6 | Zweitgerät ruft an (Handy **entsperrt**) | Telecom klingelt, unser Anruf-Bildschirm mit Nummer/Name, „Eingehender Anruf“ | `onBind`, `onScreenCall` (nur bei Nummer ohne Kontakt), `Anruf hinzugefügt: … state=RINGING dir=IN`, `InCallActivity gestartet` |
+| 7 | Annehmen, 10 s reden, Auflegen | Timer läuft, nach Auflegen schließt der Bildschirm | `Befehl answer`, `onStateChanged → ACTIVE`, `Audio-Ausgang → EARPIECE`, `Befehl disconnect`, `DISCONNECTED cause=LOCAL`, `Anruf entfernt`, `onUnbind` |
+| 8 | Zweitgerät ruft an, **Ablehnen** | Anrufer hört besetzt/Mailbox | `Befehl reject`, `cause=REJECTED` |
+| 9 | Anruf bei **gesperrtem** Handy | Anruf-Bildschirm über dem Sperrbildschirm (Risiko – ohne Vollbild-Benachrichtigung evtl. nur Klingeln; dann bitte Log schicken) | `InCallActivity gestartet` oder Fehlermeldung |
+| 10 | Während eines Anrufs Home drücken, App öffnen | Banner „Zurück zum Anruf“ bringt den Anruf-Bildschirm zurück | `Zurück zum Anruf` |
+| 11 | Wählen-FAB → eigene Nummer des Zweitgeräts → Anrufen | Zweitgerät klingelt; bei zwei SIMs fragt Telecom nach der SIM (Anzeige „SIM wählen …“ – Auswahl kommt erst in Phase 3, notfalls vorher Standard-SIM festlegen) | `placeCall tel:+49•••…`, `state=DIALING dir=OUT`, `ACTIVE` |
+| 12 | Im Browser einen `tel:`-Link antippen (z. B. Kontaktseite) | Wählen öffnet sich **vorbefüllt**, ruft aber nicht selbst an | `Intent android.intent.action.VIEW data=tel:… → Wählen(…)` |
+| 13 | `112` eintippen | **Nicht anrufen!** Nur prüfen, dass nichts automatisch passiert | – |
+| 14 | Rolle in den Samsung-Einstellungen zurück auf Samsung, App öffnen | Einrichtung erscheint wieder | `dialer=false`, `ACTION_DEFAULT_DIALER_CHANGED` (falls App lief) |
 
 ### Phase 2 – Eingehender und laufender Anruf, vollständig
 - **Klingelton (`Ringer`):**
