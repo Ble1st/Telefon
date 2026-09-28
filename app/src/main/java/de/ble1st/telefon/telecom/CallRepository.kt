@@ -13,6 +13,7 @@ import android.telecom.InCallService
 import android.telecom.PhoneAccountHandle
 import android.telecom.VideoProfile
 import androidx.annotation.RequiresApi
+import de.ble1st.telefon.security.CallerTextSanitizer
 import de.ble1st.telefon.log.TLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,8 @@ import java.lang.ref.WeakReference
  */
 object CallRepository {
     private const val TAG = "CallRepo"
+    /** SMS-Länge; längere Texte würden auf mehrere SMS verteilt. */
+    const val MAX_REJECT_MESSAGE = 160
 
     /** So lange bleibt ein beendeter Anruf mit seinem Grund („Besetzt“, „Beendet“) sichtbar. */
     const val ENDED_DISPLAY_MS = 2_000L
@@ -126,6 +129,27 @@ object CallRepository {
     fun answer(id: String) = command("answer", id) { it.answer(VideoProfile.STATE_AUDIO_ONLY) }
 
     fun reject(id: String) = command("reject", id) { it.reject(Call.REJECT_REASON_DECLINED) }
+
+    /** Ablehnen und dem Anrufer [text] per SMS schicken (verschickt das System über die SIM des Anrufs). */
+    fun rejectWithMessage(id: String, text: String) {
+        val clean = text.replace(Regex("\\s+"), " ").trim().take(MAX_REJECT_MESSAGE)
+        if (clean.isEmpty()) return reject(id)
+        command("rejectWithMessage(${clean.length} Zeichen)", id) { it.reject(true, clean) }
+    }
+
+    /**
+     * Antworten des Systems/Netzbetreibers für „Mit Nachricht ablehnen“. Telecom lädt sie erst nach
+     * dem Klingeln nach – daher beim Öffnen der Auswahl lesen, nicht beim Anrufbeginn.
+     */
+    fun cannedResponses(id: String): List<String> {
+        checkMain()
+        val list = telecomCalls[id]?.cannedTextResponses.orEmpty()
+            .map { CallerTextSanitizer.sanitizeName(it, maxGraphemes = MAX_REJECT_MESSAGE).text }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        TLog.d(TAG, "Vorgefertigte Antworten für id=$id: ${list.size}")
+        return list
+    }
 
     fun disconnect(id: String) = command("disconnect", id) { it.disconnect() }
 

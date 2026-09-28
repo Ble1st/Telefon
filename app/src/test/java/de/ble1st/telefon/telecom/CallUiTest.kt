@@ -153,6 +153,12 @@ class CallUiTest {
     }
 
     @Test
+    fun respondViaTextMatchesSdk() {
+        assertTrue(CallUi.from(raw(caps = Call.Details.CAPABILITY_RESPOND_VIA_TEXT)).canRespondViaText)
+        assertFalse(CallUi.from(raw(caps = Call.Details.CAPABILITY_MUTE or Call.Details.CAPABILITY_HOLD)).canRespondViaText)
+    }
+
+    @Test
     fun conferenceRelationsArePassedThrough() {
         val child = CallUi.from(raw().copy(parentId = "TC@9"))
         assertTrue(child.isConferenceChild)

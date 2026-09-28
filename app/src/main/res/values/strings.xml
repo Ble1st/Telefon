@@ -56,6 +56,9 @@
     <string name="contacts_no_numbers">Keine Telefonnummer</string>
     <string name="contacts_primary">Standard</string>
     <string name="contacts_no_permission">Zum Anzeigen der Kontakte fehlt die Berechtigung „Kontakte“.</string>
+    <string name="contacts_sim_title">SIM für diesen Kontakt</string>
+    <string name="contacts_sim_ask">Standard/Fragen</string>
+    <string name="contacts_sim_missing">Die gewählte SIM ist nicht mehr eingelegt – es gilt Standard/Fragen.</string>
     <string name="favorites_empty">Noch keine Favoriten. Markiere Kontakte in der Kontakte-App mit dem Stern.</string>
     <string name="favorites_frequent">Häufig</string>
 
@@ -76,6 +79,66 @@
     <string name="settings_version">Version %1$s</string>
     <string name="settings_license">Freie Software unter der GNU GPL v3. Keine Internet-Berechtigung, kein Tracking.</string>
 
+    <string name="settings_section_calls">Anrufe</string>
+    <string name="settings_blocked_summary">Gesperrte Nummern klingeln nie – gilt systemweit, auch für SMS</string>
+    <string name="settings_screening_rules_summary">Unterdrückte, unbekannte oder gefälschte Nummern und Vorwahlen stummschalten oder abweisen</string>
+    <string name="settings_templates_summary">Eigene Antworten für „Mit Nachricht ablehnen“</string>
+
+    <!-- Sperrliste -->
+    <string name="blocked_title">Sperrliste</string>
+    <string name="blocked_explanation">Die Sperrliste gehört dem System: Anrufe und SMS dieser Nummern werden abgewiesen, bevor etwas klingelt. Nach einem Notruf hebt Android die Sperren vorübergehend auf. Notrufnummern lassen sich nicht sperren.</string>
+    <string name="blocked_empty">Keine gesperrten Nummern</string>
+    <string name="blocked_not_allowed">Sperren ist nur möglich, wenn Telefon die Standard-Telefon-App ist (und im Hauptnutzer-Profil).</string>
+    <string name="blocked_add">Nummer sperren</string>
+    <string name="blocked_number">Rufnummer</string>
+    <string name="blocked_block">Sperren</string>
+    <string name="blocked_unblock">Entsperren</string>
+    <string name="blocked_remove">Entsperren</string>
+    <string name="blocked_import">Aus Datei importieren</string>
+    <string name="blocked_export">In Datei exportieren</string>
+    <string name="blocked_system_settings">System-Sperrliste öffnen</string>
+    <string name="blocked_added">Nummer gesperrt</string>
+    <string name="blocked_already">Nummer ist schon gesperrt</string>
+    <string name="blocked_invalid">Keine gültige Rufnummer</string>
+    <string name="blocked_emergency">Notrufnummern können nicht gesperrt werden</string>
+    <string name="blocked_failed">Sperren fehlgeschlagen</string>
+    <string name="blocked_unblocked">Nummer entsperrt</string>
+    <string name="blocked_import_result">Import – neu gesperrt: %1$d, übersprungen: %2$d</string>
+    <string name="blocked_import_failed">Import fehlgeschlagen</string>
+    <string name="blocked_import_too_large">Datei zu groß (höchstens 256 KiB)</string>
+    <plurals name="blocked_export_done">
+        <item quantity="one">%1$d Nummer exportiert</item>
+        <item quantity="other">%1$d Nummern exportiert</item>
+    </plurals>
+    <string name="blocked_export_failed">Export fehlgeschlagen</string>
+
+    <!-- Anruf-Filter-Regeln -->
+    <string name="screening_title">Anruf-Filter</string>
+    <string name="screening_explanation">Gilt nur für eingehende Anrufe. Kontakte werden nie gefiltert, Notrufnummern nie, und bis eine Stunde nach einem eigenen Notruf kommt jeder Anruf durch. Stumm: klingelt nicht, erscheint aber als verpasst. Abweisen: Anrufer hört besetzt, Eintrag „Blockiert“ in der Anrufliste.</string>
+    <string name="screening_role_missing_title">Anruf-Filter nicht freigegeben</string>
+    <string name="screening_role_missing">Ohne die Rolle „Anruf-Filter“ werden diese Regeln nicht angewendet.</string>
+    <string name="screening_rule_hidden">Unterdrückte Nummern</string>
+    <string name="screening_rule_hidden_body">Anrufer ohne übermittelte Nummer</string>
+    <string name="screening_rule_unknown">Unbekannte Nummern</string>
+    <string name="screening_rule_unknown_body">Nummern, die nicht in deinen Kontakten stehen (braucht die Berechtigung „Kontakte“)</string>
+    <string name="screening_rule_spoofed">Gefälschte Nummern</string>
+    <string name="screening_rule_spoofed_body">Das Netz meldet, dass die Nummer die Echtheitsprüfung (STIR/SHAKEN) nicht bestanden hat</string>
+    <string name="screening_prefixes">Vorwahl-Regeln</string>
+    <string name="screening_prefixes_body">Nummern, die mit einer Vorwahl beginnen, z. B. 0900 oder +44</string>
+    <string name="screening_prefix_add">Vorwahl-Regel hinzufügen</string>
+    <string name="screening_prefix">Vorwahl</string>
+    <string name="screening_prefix_hint">2–16 Ziffern, optional mit +. 0900 trifft auch +49900…</string>
+    <string name="screening_action_allow">Aus</string>
+    <string name="screening_action_silence">Stumm</string>
+    <string name="screening_action_reject">Abweisen</string>
+
+    <!-- SMS-Vorlagen -->
+    <string name="templates_title">SMS-Vorlagen</string>
+    <string name="templates_explanation">Beim Ablehnen mit Nachricht verschickt das System die gewählte SMS über die SIM des Anrufs. Die App selbst hat keinen SMS-Zugriff.</string>
+    <string name="templates_empty">Keine eigenen Vorlagen</string>
+    <string name="templates_add">Vorlage hinzufügen</string>
+    <string name="templates_edit">Vorlage bearbeiten</string>
+
     <!-- Einrichtung -->
     <string name="setup_title">Einrichtung</string>
     <string name="setup_intro">Damit Telefon deine Anrufe übernehmen kann, braucht es ein paar Freigaben. Notrufe wickelt weiterhin die vorinstallierte Telefon-App ab.</string>
@@ -83,7 +146,7 @@
     <string name="setup_dialer_body">Telefon zeigt eingehende und laufende Anrufe an. Die Anrufe selbst führt weiterhin das System – die App hat keinen Internetzugang. Zurückwechseln geht jederzeit unter Einstellungen → Apps → Standard-Apps.</string>
     <string name="setup_dialer_action">Festlegen</string>
     <string name="setup_screening_title">Anruf-Filter</string>
-    <string name="setup_screening_body">Erlaubt, Anrufe unbekannter Nummern vor dem Klingeln zu prüfen (Spam, gefälschte Nummern). Noch lässt der Filter alles durch; die Regeln kommen später.</string>
+    <string name="setup_screening_body">Erlaubt, Anrufe unbekannter Nummern vor dem Klingeln zu prüfen (Spam, gefälschte Nummern). Ohne eingerichtete Regeln lässt der Filter alles durch; Regeln unter Einstellungen → Anruf-Filter.</string>
     <string name="setup_screening_action">Erlauben</string>
     <string name="setup_permissions_title">Berechtigungen</string>
     <string name="setup_permissions_body">Kontakte (Namen anzeigen), Anrufliste, Telefonstatus (SIM-Auswahl), Anrufe tätigen und Benachrichtigungen. Die Standard-Telefon-App bekommt viele davon automatisch.</string>
@@ -133,6 +196,9 @@
     <string name="incall_presentation_payphone">Münztelefon</string>
     <string name="incall_presentation_unavailable">Nummer nicht verfügbar</string>
     <string name="incall_swipe_hint">Rechts: annehmen · Links: ablehnen</string>
+    <string name="incall_reject_sms">Mit Nachricht ablehnen</string>
+    <string name="incall_reject_sms_custom">Eigene Nachricht</string>
+    <string name="incall_reject_sms_send">Ablehnen und senden</string>
     <string name="incall_mute">Stumm</string>
     <string name="incall_keypad">Tastatur</string>
     <string name="incall_hold">Halten</string>
@@ -179,6 +245,13 @@
         <item quantity="one">%1$d verpasster Anruf</item>
         <item quantity="other">%1$d verpasste Anrufe</item>
     </plurals>
+
+    <!-- SMS-Vorlagen: nur beim allerersten Start in die Datenbank übernommen -->
+    <string-array name="sms_template_defaults">
+        <item>Kann gerade nicht sprechen, ich rufe zurück.</item>
+        <item>Bin unterwegs.</item>
+        <item>Schreib mir bitte eine Nachricht.</item>
+    </string-array>
 
     <!-- Logs -->
     <string name="logs_title">Protokoll</string>

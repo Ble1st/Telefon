@@ -8,7 +8,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Message
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Terminal
@@ -38,7 +41,14 @@ import de.ble1st.telefon.telecom.TelecomStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenLogs: () -> Unit, onOpenSetup: () -> Unit) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onOpenLogs: () -> Unit,
+    onOpenSetup: () -> Unit,
+    onOpenBlocked: () -> Unit,
+    onOpenScreening: () -> Unit,
+    onOpenTemplates: () -> Unit,
+) {
     val context = LocalContext.current
     var status by remember { mutableStateOf<TelecomStatus?>(null) }
     // Nach Rückkehr aus den System-Einstellungen (Standard-Apps) neu lesen.
@@ -70,6 +80,23 @@ fun SettingsScreen(onBack: () -> Unit, onOpenLogs: () -> Unit, onOpenSetup: () -
                 leadingContent = { Icon(Icons.Filled.Tune, contentDescription = null) },
                 modifier = Modifier.clickable(onClick = onOpenSetup),
             ) { Text(stringResource(R.string.settings_setup)) }
+
+            SectionHeader(R.string.settings_section_calls)
+            ListItem(
+                supportingContent = { Text(stringResource(R.string.settings_blocked_summary)) },
+                leadingContent = { Icon(Icons.Filled.Block, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onOpenBlocked),
+            ) { Text(stringResource(R.string.blocked_title)) }
+            ListItem(
+                supportingContent = { Text(stringResource(R.string.settings_screening_rules_summary)) },
+                leadingContent = { Icon(Icons.Filled.FilterAlt, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onOpenScreening),
+            ) { Text(stringResource(R.string.screening_title)) }
+            ListItem(
+                supportingContent = { Text(stringResource(R.string.settings_templates_summary)) },
+                leadingContent = { Icon(Icons.AutoMirrored.Filled.Message, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onOpenTemplates),
+            ) { Text(stringResource(R.string.templates_title)) }
 
             SectionHeader(R.string.settings_section_diagnosis)
             ListItem(

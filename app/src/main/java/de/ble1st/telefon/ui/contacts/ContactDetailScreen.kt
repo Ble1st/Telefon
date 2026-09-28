@@ -1,5 +1,14 @@
 package de.ble1st.telefon.ui.contacts
 
+import android.telecom.PhoneAccountHandle
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.ble1st.telefon.calllog.CallLogGrouping
+import de.ble1st.telefon.data.TelefonStore
+import de.ble1st.telefon.telecom.PhoneAccounts
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -121,6 +130,39 @@ fun ContactDetailScreen(contactId: Long, onBack: () -> Unit) {
                     },
                 ) { Text(n.number, style = MaterialTheme.typography.titleMedium) }
             }
+            if (loaded.numbers.isNotEmpty()) ContactSimChooser(contactId, loaded.numbers.map { it.number })
+        }
+    }
+}
+
+/**
+ * Standard-SIM für alle Nummern dieses Kontakts (nur bei mehr als einer SIM). Gespeichert in der
+ * eigenen Datenbank; beim Wählen ohne ausdrückliche SIM-Wahl nimmt [OutgoingCalls] sie – außer bei Notrufen.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ContactSimChooser(contactId: Long, numbers: List<String>) {
+    val context = LocalContext.current
+    val accounts by produceState(emptyList<PhoneAccounts.Account>()) {
+        value = withContext(Dispatchers.IO) { PhoneAccounts.list(context) }
+    }
+    if (accounts.size < 2) return
+    val sims by TelefonStore.contactSims.collectAsStateWithLifecycle()
+    val current = numbers.firstNotNullOfOrNull { n -> CallLogGrouping.numberKey(n).takeIf { it.isNotEmpty() }?.let { sims[it] } }
+    val select = { handle: PhoneAccountHandle? ->
+        TLog.i("ContactDetail", "Kontakt $contactId: Standard-SIM → ${if (handle == null) "fragen" else "#${accounts.indexOfFirst { it.handle == handle } + 1}"}")
+        TelefonStore.setContactSim(numbers, handle)
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(stringResource(R.string.contacts_sim_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = current == null, onClick = { select(null) }, label = { Text(stringResource(R.string.contacts_sim_ask)) })
+            accounts.forEach { a ->
+                FilterChip(selected = current == a.handle, onClick = { select(a.handle) }, label = { Text(a.label) })
+            }
+        }
+        if (current != null && accounts.none { it.handle == current }) {
+            Text(stringResource(R.string.contacts_sim_missing), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
     }
 }

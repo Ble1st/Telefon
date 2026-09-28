@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PersistableBundle
 import android.provider.ContactsContract
+import android.telecom.TelecomManager
 import android.widget.Toast
 import androidx.core.net.toUri
 import de.ble1st.telefon.R
@@ -39,6 +40,15 @@ object ExternalActions {
 
     fun viewContact(context: Context, lookupUri: String) =
         start(context, Intent(Intent.ACTION_VIEW, lookupUri.toUri()), "Kontakt ansehen")
+
+    /** Sperrlisten-Seite des Systems (zeigt dieselbe Liste; dort u. a. „unbekannte Nummern sperren“). */
+    fun manageBlockedNumbers(context: Context) {
+        val intent = runCatching { context.getSystemService(TelecomManager::class.java).createManageBlockedNumbersIntent() }
+            .onFailure { TLog.w(TAG, "createManageBlockedNumbersIntent fehlgeschlagen", it) }
+            .getOrNull()
+        if (intent == null) Toast.makeText(context, R.string.no_app_for_action, Toast.LENGTH_SHORT).show()
+        else start(context, intent, "System-Sperrliste")
+    }
 
     /** Als sensibel markiert: Die Nummer erscheint nicht in der Vorschau der Zwischenablage. */
     fun copy(context: Context, number: String) {

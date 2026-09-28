@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
+import de.ble1st.telefon.data.TelefonStore
 import de.ble1st.telefon.log.Redact
 import de.ble1st.telefon.log.TLog
 import de.ble1st.telefon.telecom.PhoneAccounts
@@ -18,7 +19,8 @@ import de.ble1st.telefon.telecom.PhoneAccounts
  * leitet das System Notrufe korrekt an die vorinstallierte Telefon-App weiter.
  *
  * SIM: [account] = null heißt „Telecom entscheidet“ (Standard-SIM oder Rückfrage über
- * STATE_SELECT_PHONE_ACCOUNT). Bei Notrufen wird eine Vorauswahl immer verworfen.
+ * STATE_SELECT_PHONE_ACCOUNT) – außer für die Nummer ist eine Standard-SIM je Kontakt gespeichert.
+ * Bei Notrufen wird jede Vorauswahl verworfen.
  */
 object OutgoingCalls {
     private const val TAG = "Outgoing"
@@ -42,15 +44,16 @@ object OutgoingCalls {
         }
         val emergency = !request.voicemail && EmergencyGuard.isEmergency(context, request.number)
         if (request.voicemail) logVoicemail(context)
+        val chosen = account ?: if (emergency || request.voicemail || SpecialCodes.looksLikeMmi(request.number)) null else contactSim(context, request.number)
         val extras = Bundle()
-        if (account != null && !emergency) {
-            extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account)
+        if (chosen != null && !emergency) {
+            extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, chosen)
         } else if (account != null) {
             TLog.i(TAG, "Notruf: SIM-Vorauswahl verworfen, das System wählt die Leitung")
         }
         return try {
             context.getSystemService(TelecomManager::class.java).placeCall(uri, extras)
-            TLog.i(TAG, "placeCall ${Redact.uri(uri.toString())} notruf=$emergency sim=${if (extras.isEmpty) "Telecom" else "vorgewählt"}" +
+            TLog.i(TAG, "placeCall ${Redact.uri(uri.toString())} notruf=$emergency sim=${when { extras.isEmpty -> "Telecom"; account != null -> "vorgewählt"; else -> "Kontakt-Standard" }}" +
                 (if (SpecialCodes.looksLikeMmi(request.number)) " (MMI/USSD)" else ""))
             Result.Placed
         } catch (e: SecurityException) {
@@ -60,6 +63,14 @@ object OutgoingCalls {
             TLog.e(TAG, "placeCall fehlgeschlagen", t)
             Result.Failed(t)
         }
+    }
+
+    /** Standard-SIM des Kontakts, sofern die SIM noch als Anruf-Konto existiert (SIM entfernt/getauscht → Telecom fragt). */
+    private fun contactSim(context: Context, number: String): PhoneAccountHandle? {
+        val handle = TelefonStore.contactSim(number) ?: return null
+        val available = PhoneAccounts.canRead(context) && PhoneAccounts.list(context).any { it.handle == handle }
+        TLog.i(TAG, "Kontakt-SIM für ${Redact.number(number)}: ${if (available) "verwendet" else "nicht mehr verfügbar – Telecom entscheidet"}")
+        return handle.takeIf { available }
     }
 
     /** Nur fürs Log: Ist überhaupt eine Mailbox-Nummer hinterlegt? Gewählt wird trotzdem `voicemail:`. */

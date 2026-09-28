@@ -142,6 +142,8 @@ data class CallUi(
     val canTransferConsultative: Boolean = false,
     /** Anruf läuft über die andere SIM (Dual-SIM-Querverbindung). */
     val isCrossSim: Boolean = false,
+    /** Ablehnen mit SMS möglich – `Call.reject(true, text)`, die SMS verschickt das System. */
+    val canRespondViaText: Boolean = false,
 ) {
     /** Gehört zu einer Konferenz – wird nicht als eigener Anruf angezeigt. */
     val isConferenceChild: Boolean get() = parentId != null
@@ -155,6 +157,8 @@ data class CallUi(
         // android.telecom.Call.Details.CAPABILITY_HOLD / CAPABILITY_MUTE
         private const val CAPABILITY_HOLD = 0x1
         private const val CAPABILITY_MUTE = 0x40
+        // Call.Details.CAPABILITY_RESPOND_VIA_TEXT
+        private const val CAPABILITY_RESPOND_VIA_TEXT = 0x20
         // Call.Details.CAPABILITY_MERGE_CONFERENCE / SWAP_CONFERENCE / MANAGE_CONFERENCE /
         // SEPARATE_FROM_CONFERENCE / DISCONNECT_FROM_CONFERENCE
         private const val CAPABILITY_MERGE_CONFERENCE = 0x4
@@ -214,6 +218,7 @@ data class CallUi(
                 canTransfer = raw.capabilities and CAPABILITY_TRANSFER != 0,
                 canTransferConsultative = raw.capabilities and CAPABILITY_TRANSFER_CONSULTATIVE != 0,
                 isCrossSim = raw.properties and PROPERTY_CROSS_SIM != 0,
+                canRespondViaText = raw.capabilities and CAPABILITY_RESPOND_VIA_TEXT != 0,
             )
         }
 

@@ -1,5 +1,10 @@
 package de.ble1st.telefon.ui.incall
 
+import androidx.compose.material.icons.automirrored.filled.Message
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import de.ble1st.telefon.data.TelefonStore
 import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Build
@@ -313,6 +318,7 @@ private fun MainActions(call: CallUi, others: List<CallUi>) {
                         Text(stringResource(R.string.incall_end_and_answer))
                     }
                 }
+                if (call.canRespondViaText) RejectWithMessage(call.id)
             }
         }
         !call.state.isEnded -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
@@ -740,4 +746,48 @@ private fun PostDialDialog(callId: String, remaining: String) {
             TextButton(onClick = { CallRepository.postDialContinue(callId, false) }) { Text(stringResource(R.string.action_cancel)) }
         },
     )
+}
+
+/** „Mit Nachricht ablehnen“: eigene Vorlagen, Antworten des Systems und freier Text. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RejectWithMessage(id: String) {
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = true }, modifier = Modifier.padding(top = 8.dp)) {
+        Icon(Icons.AutoMirrored.Filled.Message, contentDescription = null)
+        Text("  " + stringResource(R.string.incall_reject_sms))
+    }
+    if (!open) return
+    val templates by TelefonStore.templates.collectAsStateWithLifecycle()
+    val canned = remember(id) { CallRepository.cannedResponses(id) }
+    val choices = remember(templates, canned) { (templates.map { it.text } + canned).distinct() }
+    var custom by remember { mutableStateOf("") }
+    val send = { text: String ->
+        open = false
+        TLog.i(TAG, "Ablehnen mit Nachricht gewählt")
+        CallRepository.rejectWithMessage(id, text)
+    }
+    ModalBottomSheet(onDismissRequest = { open = false }) {
+        Text(
+            stringResource(R.string.incall_reject_sms), style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            choices.forEach { text ->
+                ListItem(modifier = Modifier.clickable { send(text) }) { Text(text) }
+            }
+            OutlinedTextField(
+                value = custom,
+                onValueChange = { custom = it.take(CallRepository.MAX_REJECT_MESSAGE) },
+                label = { Text(stringResource(R.string.incall_reject_sms_custom)) },
+                trailingIcon = {
+                    IconButton(onClick = { send(custom) }, enabled = custom.isNotBlank()) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.incall_reject_sms_send))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            Spacer(Modifier.height(24.dp))
+        }
+    }
 }

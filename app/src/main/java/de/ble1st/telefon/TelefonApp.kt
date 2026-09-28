@@ -2,6 +2,7 @@ package de.ble1st.telefon
 
 import android.app.Application
 import android.os.StrictMode
+import de.ble1st.telefon.data.TelefonStore
 import de.ble1st.telefon.log.LifecycleLogger
 import de.ble1st.telefon.log.LogSystem
 import de.ble1st.telefon.log.TLog
@@ -12,6 +13,8 @@ class TelefonApp : Application() {
         LogSystem.init(this)
         registerActivityLifecycleCallbacks(LifecycleLogger)
         if (BuildConfig.DEBUG) enableStrictMode()
+        // Verschlüsselte Datenbank im Hintergrund öffnen; Filter und Wählen lesen dann aus dem Speicher.
+        TelefonStore.start(this)
         TLog.i(TAG, "Application.onCreate abgeschlossen")
     }
 

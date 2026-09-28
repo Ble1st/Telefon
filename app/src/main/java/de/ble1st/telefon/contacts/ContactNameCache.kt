@@ -43,6 +43,22 @@ object ContactNameCache {
         return result
     }
 
+    /**
+     * Für den Anruf-Filter: Ist [number] ein Kontakt? `null`, wenn das nicht prüfbar ist (keine
+     * Berechtigung, Abfrage wirft) – dann greift die Regel „unbekannt“ nicht. Blockierend (IO).
+     */
+    fun isContact(context: Context, number: String): Boolean? {
+        if (number.isEmpty() || !ContactLookup.canRead(context)) return null
+        val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+        return try {
+            context.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.CONTACT_ID), null, null, null)
+                ?.use { it.moveToFirst() }
+        } catch (t: Throwable) {
+            TLog.w(TAG, "PhoneLookup für Filter fehlgeschlagen", t)
+            null
+        }
+    }
+
     fun lookup(context: Context, number: String): Hit? {
         val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
         return try {

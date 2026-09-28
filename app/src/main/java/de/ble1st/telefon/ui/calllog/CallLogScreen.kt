@@ -1,5 +1,11 @@
 package de.ble1st.telefon.ui.calllog
 
+import androidx.compose.runtime.rememberCoroutineScope
+import de.ble1st.telefon.blocked.BlockedNumbers
+import de.ble1st.telefon.ui.blocking.addResultText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.provider.CallLog
 import android.text.format.DateUtils
 import android.widget.Toast
@@ -325,6 +331,15 @@ private fun ExpandedActions(group: CallLogGroup, onDelete: () -> Unit) {
     val context = LocalContext.current
     val e = group.first
     var showHistory by rememberSaveable(group.key) { mutableStateOf(false) }
+    // null = Sperren nicht möglich (nicht Standard-App) oder noch nicht geprüft
+    var blocked by remember(e.number) { mutableStateOf<Boolean?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(e.number) {
+        if (e.numberHidden) return@LaunchedEffect
+        blocked = withContext(Dispatchers.IO) {
+            if (BlockedNumbers.canBlock(context)) BlockedNumbers.isBlocked(context, e.number) else null
+        }
+    }
     Column(Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, bottom = 8.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (!e.numberHidden) {
@@ -335,6 +350,19 @@ private fun ExpandedActions(group: CallLogGroup, onDelete: () -> Unit) {
                     ActionButton(Icons.Filled.PersonAdd, stringResource(R.string.calllog_add_contact)) { ExternalActions.addToContacts(context, e.number) }
                 }
                 ActionButton(Icons.Filled.ContentCopy, stringResource(R.string.action_copy)) { ExternalActions.copy(context, e.number) }
+                blocked?.let { isBlocked ->
+                    ActionButton(Icons.Filled.Block, stringResource(if (isBlocked) R.string.blocked_unblock else R.string.blocked_block)) {
+                        scope.launch {
+                            val text = withContext(Dispatchers.IO) {
+                                if (isBlocked) {
+                                    if (BlockedNumbers.remove(context, e.number)) R.string.blocked_unblocked else R.string.blocked_failed
+                                } else addResultText(BlockedNumbers.add(context, e.number))
+                            }
+                            blocked = withContext(Dispatchers.IO) { BlockedNumbers.isBlocked(context, e.number) }
+                            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
             }
             ActionButton(Icons.Filled.History, stringResource(R.string.calllog_history)) { showHistory = !showHistory }
             ActionButton(Icons.Filled.Delete, stringResource(R.string.action_delete), onClick = onDelete)

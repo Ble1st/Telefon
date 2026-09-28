@@ -332,7 +332,7 @@ app/src/main/java/de/ble1st/telefon/
 | 10 | Dual-SIM: Gespräch auf SIM 1, Anruf auf SIM 2 | Anklopfen funktioniert (je nach Gerät), ggf. „Über die andere SIM“ | `PROPERTY_CROSS_SIM` in den Properties |
 | 11 | Konferenz, Home drücken | Benachrichtigung zeigt „Konferenz (2)“ | `Benachrichtigung laufend` |
 
-### Phase 6 – Sperren, Screening, SMS-Antworten
+### Phase 6 – Sperren, Screening, SMS-Antworten — 🔧 umgesetzt 2026-09-28, am Gerät noch nicht getestet
 - **Sperrliste** über `BlockedNumberContract` (als Standard-Dialer beschreibbar), Oberfläche mit Import/Export (SAF). Die Systemseite öffnet `createManageBlockedNumbersIntent`.
 - **`CallScreeningService`** (Rolle `ROLE_CALL_SCREENING`, schon seit Phase 1 angefragt, jetzt bekommt er Regeln):
   - Regeln: unterdrückte Nummern, Nummern ohne Kontakt, STIR/SHAKEN FAILED → stumm, sperren oder warnen,
@@ -341,7 +341,34 @@ app/src/main/java/de/ble1st/telefon/
 - **Ablehnen mit SMS:** `Call.reject(true, text)`, Vorlagen über `onCannedTextResponsesLoaded` bzw. selbst gepflegt.
 - Eigene Regeln und Vorlagen liegen in der SQLCipher-DB.
 
-**Testkarte:** Nummer sperren → Anruf kommt nicht durch und steht als gesperrt in der Liste. Unterdrückte Nummer mit Regel „stumm“. Ablehnen mit SMS.
+**Umgesetzt 2026-09-28 (Abweichungen fett):**
+- **Eigene DB:** Room 2.8.5 + SQLCipher 4.19.0 (`telefon.db`), Passphrase zufällig, mit Keystore-AES-GCM verpackt in SharedPreferences (`DatabaseKeyStore`, Muster der Suite, keine Altdaten-Migration). Ist die Passphrase nicht mehr entschlüsselbar, wird die DB beiseitegelegt und neu angelegt. `TelefonStore` hält Regeln, Vorlagen und Kontakt-SIMs als StateFlow im Speicher; ohne DB lässt der Filter alles durch.
+- **Sperrliste** (`BlockedNumbers`, Einstellungen → Sperrliste): Liste, Hinzufügen, Entsperren (`BlockedNumberContract.unblock`), Import/Export als Textdatei über SAF (höchstens 256 KiB und 5000 Nummern, jede Zeile bereinigt; Zeilen mit Buchstaben werden verworfen statt zu Ziffern geschrumpft), Menüpunkt zur Systemseite. Notrufnummern werden vorab abgelehnt. **„Sperren/Entsperren“ zusätzlich in der aufgeklappten Anruflisten-Zeile.** Gesperrte Anrufe weist Telecom selbst ab.
+- **Anruf-Filter** (`TelefonScreeningService` + reine Logik `ScreeningPolicy`, 10 Tests): Regeln unterdrückt/unbekannt/gefälscht (STIR/SHAKEN FAILED) je Aus/Stumm/Abweisen, Vorwahl-Regeln (0900 trifft auch +49900/0049900, Ländervorwahl aus Netz/SIM). Strengste Regel gewinnt, Kontakte nie. **„Warnen“ gibt es nicht als Regel** – die Warnung bei gefälschter Nummer zeigt der Anrufbildschirm seit Phase 2 immer.
+  - Notruf-Schutz: Notrufnummern nie; **nach einem eigenen ausgehenden Notruf eine Stunde lang gar keine Filterung** (Grundlage Anrufliste, weil `TelecomManager.isInEmergencyCall` nicht öffentlich ist).
+  - Fehler, fehlende Berechtigung, Zeitlimit 3 s → durchlassen. Ausgehende Anrufe sofort durchlassen. Genau eine Antwort pro Anruf.
+  - Abweisen = `setDisallowCall + setRejectCall`, Eintrag bleibt in der Anrufliste („Blockiert“), keine Verpasst-Benachrichtigung. Stumm = `setSilenceCall`.
+- **Ablehnen mit SMS:** Knopf „Mit Nachricht ablehnen“ beim Klingeln, wenn `CAPABILITY_RESPOND_VIA_TEXT` gesetzt ist. Bottom-Sheet mit eigenen Vorlagen (3 Standardtexte beim ersten Start), Antworten des Systems (`cannedTextResponses`, bereinigt) und freiem Text (160 Zeichen). Vorlagen-Verwaltung unter Einstellungen → SMS-Vorlagen.
+- **Standard-SIM je Kontakt** (aus Phase 3 nachgeholt): Chips im Kontakt (nur bei ≥ 2 SIMs), gilt für alle Nummern des Kontakts (Schlüssel: letzte 8 Ziffern). `OutgoingCalls` nimmt sie nur ohne ausdrückliche SIM-Wahl, nie bei Notruf, Mailbox oder MMI-Codes, und nur, wenn die SIM noch als Anrufkonto existiert.
+
+**Testkarte Phase 6** (Zweitgerät nötig):
+| # | Aktion | Erwartet | Log |
+|---|---|---|---|
+| 1 | Einstellungen → Sperrliste → + → Nummer B | Toast „Nummer gesperrt“, Eintrag in der Liste und in der System-Sperrliste (Menü) | `Blocked: Gesperrt: +49…` |
+| 2 | B ruft an | klingelt nicht, Anrufliste „Blockiert“ | (Telecom sperrt selbst – kein `onScreenCall`) |
+| 3 | Anrufliste → Eintrag B aufklappen → Entsperren | Toast „Nummer entsperrt“, B klingelt wieder | `Blocked: Entsperrt: …` |
+| 4 | Sperrliste → Menü → Exportieren, Datei ansehen; danach Datei mit einer Zeile `Hallo 0170` und einer gültigen Nummer importieren | Datei mit Kopfzeile und Nummern; Import „neu gesperrt: 1, übersprungen: 1“ | `Import gelesen: 1 Nummern, 1 ungültige Zeilen` |
+| 5 | Nummer 112 sperren | Toast „Notrufnummern können nicht gesperrt werden“ | `Notrufnummer wird nicht gesperrt` |
+| 6 | Einstellungen → Anruf-Filter → Unterdrückte Nummern = Stumm; B ruft mit #31# an | klingelt nicht, erscheint als verpasst | `Screening: Antwort id=…: SILENCE – unterdrückte Nummer` |
+| 7 | Unbekannte Nummern = Abweisen, B (nicht in Kontakten) ruft an | B hört besetzt, Anrufliste „Blockiert“, keine Benachrichtigung | `REJECT – unbekannte Nummer` |
+| 8 | B als Kontakt anlegen, nochmal anrufen | klingelt normal | `ALLOW – Kontakt` |
+| 9 | Vorwahl-Regel mit den ersten 4–5 Ziffern von B (national, z. B. 0170), B aus Kontakten entfernen, Regel „unbekannt“ aus | abgewiesen bzw. stumm je nach Wahl | `Vorwahl-Regel #…` |
+| 10 | Alle Regeln aus | alles klingelt | `ALLOW – keine Regeln aktiv` |
+| 11 | **Nicht mit echtem Notruf testen.** Code-Review: `EmergencyGuard.recentEmergencyCall` + `ScreeningPolicy`-Test `emergencyContextAlwaysWins` | — | — |
+| 12 | B ruft an → „Mit Nachricht ablehnen“ → Vorlage | Anruf abgewiesen, B bekommt die SMS | `Befehl rejectWithMessage(… Zeichen)` |
+| 13 | Dasselbe mit eigener Nachricht; Einstellungen → SMS-Vorlagen: Vorlage ändern/löschen/hinzufügen | SMS mit eigenem Text; Liste im Sheet aktualisiert | `SMS-Vorlage #… geändert` |
+| 14 | Dual-SIM: Kontakt öffnen → SIM 2 wählen → Nummer antippen | Anruf ohne Rückfrage über SIM 2 | `Kontakt-SIM für …: verwendet`, `sim=Kontakt-Standard` |
+| 15 | App neu starten, Einstellungen prüfen | Regeln/Vorlagen/Kontakt-SIM noch da | `Store: Filter-Regeln: …`, `Database: Datenbank bereit in … ms` |
 
 ### Phase 7 – System-Integration und Komfort
 - **Bluetooth (HFP), Android Auto, Wear:** läuft über Telecom. Nur testen und die Anzeige der Endpoints verbessern. `METADATA_IN_CALL_SERVICE_CAR_MODE_UI` nur, wenn wir eine Auto-Oberfläche bauen (vorerst nicht).

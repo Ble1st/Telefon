@@ -57,6 +57,9 @@ import de.ble1st.telefon.ui.contacts.FavoritesScreen
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import de.ble1st.telefon.ui.setup.SetupScreen
+import de.ble1st.telefon.ui.blocking.BlockedNumbersScreen
+import de.ble1st.telefon.ui.blocking.ScreeningRulesScreen
+import de.ble1st.telefon.ui.blocking.SmsTemplatesScreen
 import de.ble1st.telefon.ui.settings.SettingsScreen
 
 private object Routes {
@@ -67,6 +70,9 @@ private object Routes {
     const val SETTINGS = "settings"
     const val LOGS = "logs"
     const val SETUP = "setup"
+    const val BLOCKED = "blocked"
+    const val SCREENING = "screening"
+    const val TEMPLATES = "templates"
     const val CONTACT = "contact/{id}"
     fun contact(id: Long) = "contact/$id"
 }
@@ -155,8 +161,14 @@ fun TelefonNavHost(vm: MainViewModel, nav: NavHostController = rememberNavContro
                     onBack = { nav.popBackStack() },
                     onOpenLogs = { nav.navigate(Routes.LOGS) },
                     onOpenSetup = { nav.navigate(Routes.SETUP) },
+                    onOpenBlocked = { nav.navigate(Routes.BLOCKED) },
+                    onOpenScreening = { nav.navigate(Routes.SCREENING) },
+                    onOpenTemplates = { nav.navigate(Routes.TEMPLATES) },
                 )
             }
+            composable(Routes.BLOCKED) { BlockedNumbersScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.SCREENING) { ScreeningRulesScreen(onBack = { nav.popBackStack() }, onOpenSetup = openSetup) }
+            composable(Routes.TEMPLATES) { SmsTemplatesScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.SETUP) {
                 SetupScreen(onDone = {
                     vm.setupDismissed = true
