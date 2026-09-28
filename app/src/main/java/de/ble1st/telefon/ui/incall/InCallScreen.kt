@@ -1,102 +1,213 @@
 package de.ble1st.telefon.ui.incall
 
+import android.app.KeyguardManager
+import android.graphics.ImageDecoder
+import android.telecom.CallEndpoint
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.Headset
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhoneInTalk
+import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFloatingActionButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.ble1st.telefon.R
+import de.ble1st.telefon.log.TLog
+import de.ble1st.telefon.security.CallerTextSanitizer
 import de.ble1st.telefon.telecom.CallDirection
 import de.ble1st.telefon.telecom.CallRepository
 import de.ble1st.telefon.telecom.CallState
 import de.ble1st.telefon.telecom.CallUi
+import de.ble1st.telefon.telecom.NumberPresentation
 import de.ble1st.telefon.telecom.NumberVerification
+import de.ble1st.telefon.telecom.PhoneAccounts
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
+private const val TAG = "InCallScreen"
 private val AnswerGreen = Color(0xFF1E8E4E)
+private const val PHOTO_PX = 336
 
 @Composable
-fun InCallScreen(onNoCalls: () -> Unit) {
+fun InCallScreen(onFinished: () -> Unit) {
     val calls by CallRepository.calls.collectAsStateWithLifecycle()
-    LaunchedEffect(calls.isEmpty()) {
-        if (calls.isEmpty()) onNoCalls()
+    val ended by CallRepository.ended.collectAsStateWithLifecycle()
+    val finished = calls.isEmpty() && ended == null
+    LaunchedEffect(finished) {
+        if (finished) onFinished()
     }
     // Hauptanruf: klingelnd vor aktiv vor allem anderen. Mehrere Anrufe gleichzeitig: Phase 5.
     val primary = calls.firstOrNull { it.state == CallState.RINGING }
         ?: calls.firstOrNull { it.state == CallState.ACTIVE }
         ?: calls.firstOrNull()
-        ?: return
-    CallContent(primary, others = calls.size - 1)
+    when {
+        primary != null -> CallContent(primary, others = calls.size - 1)
+        // Letzter Anruf ist weg: Grund („Besetzt“, „Beendet“) noch kurz zeigen.
+        ended != null -> CallContent(ended!!.copy(state = CallState.DISCONNECTED), others = 0)
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CallContent(call: CallUi, others: Int) {
+    var keypadOpen by rememberSaveable(call.id) { mutableStateOf(false) }
+    val showKeypad = keypadOpen && call.state == CallState.ACTIVE
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(48.dp))
-            Box(
-                Modifier.size(112.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Filled.Person, contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            if (showKeypad) {
+                Text(title(call), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                Text(stateText(call), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.weight(1f))
+                DtmfKeypad(call.id)
+            } else {
+                Spacer(Modifier.height(48.dp))
+                Avatar(call)
+                Spacer(Modifier.height(24.dp))
+                Text(title(call), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center, maxLines = 2)
+                if (call.name != null && call.number.isNotEmpty()) {
+                    Text(call.number, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(stateText(call), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                IdentityHints(call)
+                if (others > 0) {
+                    Text(pluralStringResource(R.plurals.incall_more_calls, others, others), style = MaterialTheme.typography.bodyMedium)
+                }
+                Spacer(Modifier.weight(1f))
             }
-            Spacer(Modifier.height(24.dp))
-            Text(
-                title(call),
-                style = MaterialTheme.typography.headlineLarge,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-            )
-            if (call.name != null && call.number.isNotEmpty()) {
-                Text(call.number, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (call.state == CallState.SELECT_PHONE_ACCOUNT) {
+                AccountPicker(call.id)
+                Spacer(Modifier.height(24.dp))
+            } else if (!call.state.isEnded && call.state != CallState.RINGING) {
+                ControlGrid(call, keypadOpen = showKeypad, onKeypad = { keypadOpen = !keypadOpen })
+                Spacer(Modifier.height(24.dp))
             }
-            Spacer(Modifier.height(8.dp))
-            Text(stateText(call), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            IdentityHints(call)
-            if (others > 0) {
-                Text(pluralStringResource(R.plurals.incall_more_calls, others, others), style = MaterialTheme.typography.bodyMedium)
-            }
-            Spacer(Modifier.weight(1f))
-            Controls(call)
+            MainActions(call)
             Spacer(Modifier.height(32.dp))
+        }
+    }
+    call.postDialWait?.let { PostDialDialog(call.id, it) }
+}
+
+@Composable
+private fun Avatar(call: CallUi) {
+    val context = LocalContext.current
+    // Kontaktfoto (API 34, nur mit READ_CONTACTS) auf IO dekodieren, verkleinert auf Anzeigegröße.
+    val photo by produceState<ImageBitmap?>(null, call.photoUri) {
+        val uri = call.photoUri ?: return@produceState
+        value = withContext(Dispatchers.IO) {
+            try {
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri.toUri())) { decoder, info, _ ->
+                    val scale = PHOTO_PX.toFloat() / maxOf(info.size.width, info.size.height)
+                    if (scale < 1f) decoder.setTargetSize((info.size.width * scale).roundToInt(), (info.size.height * scale).roundToInt())
+                }.asImageBitmap()
+            } catch (t: Throwable) {
+                // Kein URI im Log (enthält die Kontakt-ID).
+                TLog.w(TAG, "Kontaktfoto nicht ladbar: ${t.javaClass.simpleName}")
+                null
+            }
+        }
+    }
+    Box(
+        Modifier.size(112.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        val bitmap = photo
+        if (bitmap != null) {
+            Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Icon(
+                if (call.businessVerified) Icons.Filled.Business else Icons.Filled.Person,
+                contentDescription = null,
+                modifier = Modifier.size(64.dp),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
         }
     }
 }
@@ -106,17 +217,23 @@ private fun title(call: CallUi): String = when {
     call.isVoicemail -> stringResource(R.string.incall_voicemail)
     call.name != null -> call.name
     call.number.isNotEmpty() -> call.number
+    call.presentation == NumberPresentation.RESTRICTED -> stringResource(R.string.incall_presentation_restricted)
+    call.presentation == NumberPresentation.PAYPHONE -> stringResource(R.string.incall_presentation_payphone)
+    call.presentation == NumberPresentation.UNAVAILABLE -> stringResource(R.string.incall_presentation_unavailable)
     else -> stringResource(R.string.incall_unknown_caller)
 }
 
 @Composable
 private fun IdentityHints(call: CallUi) {
     if (call.direction != CallDirection.INCOMING) return
+    // Warnungen haben Vorrang vor Bestätigungen.
     val (icon, text, color) = when {
         call.verification == NumberVerification.FAILED ->
             Triple(Icons.Filled.Warning, stringResource(R.string.incall_verification_failed), MaterialTheme.colorScheme.error)
         call.nameSuspicious ->
             Triple(Icons.Filled.Warning, stringResource(R.string.incall_name_suspicious), MaterialTheme.colorScheme.error)
+        call.businessVerified ->
+            Triple(Icons.Filled.Verified, stringResource(R.string.incall_business_verified), MaterialTheme.colorScheme.primary)
         call.verification == NumberVerification.PASSED ->
             Triple(Icons.Filled.Verified, stringResource(R.string.incall_verification_passed), MaterialTheme.colorScheme.primary)
         else -> return
@@ -146,34 +263,322 @@ private fun stateText(call: CallUi): String {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+// --- Annehmen / Ablehnen / Auflegen --------------------------------------------------------------
+
 @Composable
-private fun Controls(call: CallUi) {
+private fun MainActions(call: CallUi) {
     val ringingIncoming = call.state == CallState.RINGING && call.direction == CallDirection.INCOMING
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        if (ringingIncoming) {
-            val declineLabel = stringResource(R.string.incall_decline)
-            val answerLabel = stringResource(R.string.incall_answer)
-            LargeFloatingActionButton(
-                onClick = { CallRepository.reject(call.id) },
-                containerColor = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError,
-                modifier = Modifier.semantics { contentDescription = declineLabel },
-            ) { Icon(Icons.Filled.CallEnd, contentDescription = null, modifier = Modifier.size(36.dp)) }
-            LargeFloatingActionButton(
-                onClick = { CallRepository.answer(call.id) },
-                containerColor = AnswerGreen,
-                contentColor = Color.White,
-                modifier = Modifier.semantics { contentDescription = answerLabel },
-            ) { Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(36.dp)) }
-        } else if (!call.state.isEnded) {
-            val hangupLabel = stringResource(R.string.incall_hangup)
-            LargeFloatingActionButton(
-                onClick = { CallRepository.disconnect(call.id) },
-                containerColor = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError,
-                modifier = Modifier.semantics { contentDescription = hangupLabel },
-            ) { Icon(Icons.Filled.CallEnd, contentDescription = null, modifier = Modifier.size(36.dp)) }
+    when {
+        ringingIncoming -> {
+            val context = LocalContext.current
+            val keyguard = remember { context.getSystemService(KeyguardManager::class.java) }
+            var locked by remember { mutableStateOf(keyguard.isKeyguardLocked) }
+            LifecycleResumeEffect(Unit) {
+                locked = keyguard.isKeyguardLocked
+                onPauseOrDispose { }
+            }
+            // Gesperrt (Hosentasche, fremde Hand): Wischen statt Tippen gegen versehentliches Annehmen.
+            if (locked) {
+                SwipeToAnswer(onAnswer = { CallRepository.answer(call.id) }, onDecline = { CallRepository.reject(call.id) })
+            } else {
+                AnswerDeclineButtons(call.id)
+            }
+        }
+        !call.state.isEnded -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            BigRoundButton(
+                Icons.Filled.CallEnd, stringResource(R.string.incall_hangup),
+                MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError,
+            ) { CallRepository.disconnect(call.id) }
         }
     }
+}
+
+@Composable
+private fun AnswerDeclineButtons(id: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        BigRoundButton(
+            Icons.Filled.CallEnd, stringResource(R.string.incall_decline),
+            MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError,
+        ) { CallRepository.reject(id) }
+        BigRoundButton(Icons.Filled.Call, stringResource(R.string.incall_answer), AnswerGreen, Color.White) { CallRepository.answer(id) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BigRoundButton(icon: ImageVector, label: String, container: Color, content: Color, onClick: () -> Unit) {
+    LargeFloatingActionButton(
+        onClick = onClick,
+        containerColor = container,
+        contentColor = content,
+        modifier = Modifier.semantics { contentDescription = label },
+    ) { Icon(icon, contentDescription = null, modifier = Modifier.size(36.dp)) }
+}
+
+/**
+ * Schieberegler: nach rechts = annehmen, nach links = ablehnen. Erst ab 80 % des Weges ausgelöst.
+ * Für TalkBack gibt es beide Aktionen als Custom Actions (Wischgesten sind dort nicht bedienbar).
+ */
+@Composable
+private fun SwipeToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit) {
+    val answerLabel = stringResource(R.string.incall_answer)
+    val declineLabel = stringResource(R.string.incall_decline)
+    val hint = stringResource(R.string.incall_swipe_hint)
+    val scope = rememberCoroutineScope()
+    val offset = remember { Animatable(0f) }
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .height(88.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .semantics {
+                contentDescription = hint
+                customActions = listOf(
+                    CustomAccessibilityAction(answerLabel) { onAnswer(); true },
+                    CustomAccessibilityAction(declineLabel) { onDecline(); true },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val thumb = 72.dp
+        val maxPx = with(LocalDensity.current) { ((maxWidth - thumb) / 2 - 8.dp).toPx() }.coerceAtLeast(1f)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.CallEnd, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            Text(
+                hint, Modifier.weight(1f).padding(horizontal = 48.dp), textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+            )
+            Icon(Icons.Filled.Call, contentDescription = null, tint = AnswerGreen)
+        }
+        val fraction = offset.value / maxPx
+        val thumbColor = when {
+            fraction > 0.1f -> AnswerGreen
+            fraction < -0.1f -> MaterialTheme.colorScheme.error
+            else -> MaterialTheme.colorScheme.primary
+        }
+        Box(
+            Modifier
+                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .size(thumb)
+                .clip(CircleShape)
+                .background(thumbColor)
+                .draggable(
+                    orientation = Orientation.Horizontal,
+                    state = rememberDraggableState { delta ->
+                        scope.launch { offset.snapTo((offset.value + delta).coerceIn(-maxPx, maxPx)) }
+                    },
+                    onDragStopped = {
+                        val f = offset.value / maxPx
+                        when {
+                            f >= 0.8f -> { TLog.i(TAG, "Wischen → Annehmen"); onAnswer() }
+                            f <= -0.8f -> { TLog.i(TAG, "Wischen → Ablehnen"); onDecline() }
+                            abs(f) > 0.1f -> TLog.d(TAG, "Wischen abgebrochen bei ${(f * 100).roundToInt()} %")
+                        }
+                        offset.animateTo(0f)
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+        }
+    }
+}
+
+// --- Steuerung im Gespräch -----------------------------------------------------------------------
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ControlGrid(call: CallUi, keypadOpen: Boolean, onKeypad: () -> Unit) {
+    val audio by CallRepository.audio.collectAsStateWithLifecycle()
+    var sheetOpen by remember { mutableStateOf(false) }
+    val talking = call.state == CallState.ACTIVE
+    val currentType = audio.current?.endpointType
+    // Mehr als Hörmuschel + Lautsprecher (Bluetooth, Headset, Streaming) → Auswahl statt Umschalter.
+    val needsChooser = audio.available.any { it.endpointType != CallEndpoint.TYPE_EARPIECE && it.endpointType != CallEndpoint.TYPE_SPEAKER }
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        ControlButton(
+            Icons.Filled.MicOff, stringResource(R.string.incall_mute),
+            checked = audio.muted, enabled = call.canMute,
+        ) { CallRepository.setMuted(!audio.muted) }
+        ControlButton(
+            Icons.Filled.Dialpad, stringResource(R.string.incall_keypad),
+            checked = keypadOpen, enabled = talking,
+        ) { onKeypad() }
+        ControlButton(
+            endpointIcon(if (needsChooser) currentType else CallEndpoint.TYPE_SPEAKER),
+            if (needsChooser) endpointLabel(audio.current) else stringResource(R.string.endpoint_speaker),
+            checked = currentType == CallEndpoint.TYPE_SPEAKER || (needsChooser && currentType != CallEndpoint.TYPE_EARPIECE && currentType != null),
+            enabled = audio.available.isNotEmpty(),
+        ) {
+            if (needsChooser) {
+                sheetOpen = true
+            } else {
+                val target = if (currentType == CallEndpoint.TYPE_SPEAKER) CallEndpoint.TYPE_EARPIECE else CallEndpoint.TYPE_SPEAKER
+                audio.available.firstOrNull { it.endpointType == target }?.let(CallRepository::requestEndpoint)
+                    ?: TLog.w(TAG, "Audio-Umschalter: Ziel $target nicht verfügbar")
+            }
+        }
+        ControlButton(
+            Icons.Filled.Pause, stringResource(R.string.incall_hold),
+            checked = call.state == CallState.HOLDING,
+            enabled = call.canHold && (call.state == CallState.ACTIVE || call.state == CallState.HOLDING),
+        ) { if (call.state == CallState.HOLDING) CallRepository.unhold(call.id) else CallRepository.hold(call.id) }
+    }
+
+    if (sheetOpen) {
+        ModalBottomSheet(onDismissRequest = { sheetOpen = false }) {
+            Text(
+                stringResource(R.string.incall_audio_title), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            audio.available.forEach { endpoint ->
+                val selected = endpoint.identifier == audio.current?.identifier
+                ListItem(
+                    leadingContent = { Icon(endpointIcon(endpoint.endpointType), contentDescription = null) },
+                    trailingContent = { if (selected) Icon(Icons.Filled.Check, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        sheetOpen = false
+                        if (!selected) CallRepository.requestEndpoint(endpoint)
+                    },
+                ) { Text(endpointLabel(endpoint)) }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun ControlButton(icon: ImageVector, label: String, checked: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Column(Modifier.width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledTonalIconToggleButton(
+            checked = checked,
+            onCheckedChange = { onClick() },
+            enabled = enabled,
+            modifier = Modifier.size(64.dp),
+        ) { Icon(icon, contentDescription = null) }
+        Text(
+            label, style = MaterialTheme.typography.labelMedium, maxLines = 1, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp).semantics { role = Role.Switch },
+        )
+    }
+}
+
+private fun endpointIcon(type: Int?): ImageVector = when (type) {
+    CallEndpoint.TYPE_SPEAKER -> Icons.AutoMirrored.Filled.VolumeUp
+    CallEndpoint.TYPE_BLUETOOTH -> Icons.Filled.Bluetooth
+    CallEndpoint.TYPE_WIRED_HEADSET -> Icons.Filled.Headset
+    CallEndpoint.TYPE_STREAMING -> Icons.Filled.Cast
+    else -> Icons.Filled.PhoneInTalk
+}
+
+@Composable
+private fun endpointLabel(endpoint: CallEndpoint?): String = when (endpoint?.endpointType) {
+    CallEndpoint.TYPE_EARPIECE -> stringResource(R.string.endpoint_earpiece)
+    CallEndpoint.TYPE_SPEAKER -> stringResource(R.string.endpoint_speaker)
+    CallEndpoint.TYPE_WIRED_HEADSET -> stringResource(R.string.endpoint_wired)
+    CallEndpoint.TYPE_STREAMING -> stringResource(R.string.endpoint_streaming)
+    // Bluetooth-Namen setzt das Fremdgerät – wie Anrufernamen bereinigen.
+    CallEndpoint.TYPE_BLUETOOTH -> CallerTextSanitizer.sanitizeName(endpoint.endpointName.toString(), 32).text
+        .ifEmpty { stringResource(R.string.endpoint_bluetooth) }
+    else -> stringResource(R.string.endpoint_unknown)
+}
+
+// --- SIM-Auswahl (STATE_SELECT_PHONE_ACCOUNT) ----------------------------------------------------
+
+/** Telecom fragt nach der SIM. Auflegen (unten) bricht den Anruf ab. */
+@Composable
+private fun AccountPicker(callId: String) {
+    val context = LocalContext.current
+    val choices = remember(callId) { CallRepository.accountChoices(context, callId) }
+    var setDefault by rememberSaveable(callId) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.incall_select_sim), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+        choices.forEach { account ->
+            val suggestion = when (account.suggestion) {
+                PhoneAccounts.Suggestion.FREQUENT -> stringResource(R.string.incall_sim_suggested_frequent)
+                PhoneAccounts.Suggestion.INTRA_CARRIER -> stringResource(R.string.incall_sim_suggested_carrier)
+                PhoneAccounts.Suggestion.OTHER -> stringResource(R.string.incall_sim_suggested)
+                null -> null
+            }
+            ListItem(
+                leadingContent = {
+                    Icon(Icons.Filled.SimCard, contentDescription = null, tint = account.color?.let(::Color) ?: MaterialTheme.colorScheme.primary)
+                },
+                supportingContent = suggestion?.let { { Text(it) } },
+                modifier = Modifier.clickable {
+                    TLog.i(TAG, "SIM gewählt: #${choices.indexOf(account) + 1}, als Standard=$setDefault")
+                    CallRepository.selectAccount(callId, account.handle, setDefault)
+                },
+            ) { Text(account.label) }
+        }
+        if (choices.isEmpty()) {
+            Text(stringResource(R.string.incall_sim_none), color = MaterialTheme.colorScheme.error)
+        }
+        Row(
+            Modifier.fillMaxWidth().clickable { setDefault = !setDefault }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = setDefault, onCheckedChange = { setDefault = it })
+            Text(stringResource(R.string.incall_sim_remember))
+        }
+    }
+}
+
+// --- DTMF-Tastatur -------------------------------------------------------------------------------
+
+private val KEYS = listOf("123", "456", "789", "*0#")
+
+/** Taste gedrückt = Ton läuft (play/stop wie am Festnetz). Eingegebenes nur auf dem Bildschirm, nie im Log. */
+@Composable
+private fun DtmfKeypad(callId: String) {
+    var typed by rememberSaveable(callId) { mutableStateOf("") }
+    Text(
+        typed.takeLast(24), style = MaterialTheme.typography.headlineMedium, maxLines = 1,
+        modifier = Modifier.padding(bottom = 16.dp),
+    )
+    KEYS.forEach { row ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            row.forEach { key ->
+                Box(
+                    Modifier
+                        .padding(6.dp)
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .semantics { contentDescription = key.toString(); role = Role.Button }
+                        .pointerInput(callId, key) {
+                            detectTapGestures(onPress = {
+                                typed += key
+                                CallRepository.playDtmf(callId, key)
+                                try {
+                                    tryAwaitRelease()
+                                } finally {
+                                    CallRepository.stopDtmf(callId)
+                                }
+                            })
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { Text(key.toString(), style = MaterialTheme.typography.headlineMedium) }
+            }
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+}
+
+/** Nummer mit `;` (Warten): erst nach Bestätigung werden die restlichen Ziffern gesendet. */
+@Composable
+private fun PostDialDialog(callId: String, remaining: String) {
+    AlertDialog(
+        onDismissRequest = { },
+        title = { Text(stringResource(R.string.incall_postdial_title)) },
+        text = { Text(stringResource(R.string.incall_postdial_body, CallerTextSanitizer.sanitizeNumber(remaining))) },
+        confirmButton = {
+            TextButton(onClick = { CallRepository.postDialContinue(callId, true) }) { Text(stringResource(R.string.incall_postdial_send)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { CallRepository.postDialContinue(callId, false) }) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }

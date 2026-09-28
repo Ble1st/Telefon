@@ -106,4 +106,38 @@ class CallUiTest {
     fun voicemailScheme() {
         assertTrue(CallUi.from(raw(scheme = "voicemail", number = "")).isVoicemail)
     }
+
+    @Test
+    fun presentationConstantsMatchSdk() {
+        assertEquals(NumberPresentation.ALLOWED, NumberPresentation.fromTelecom(TelecomManager.PRESENTATION_ALLOWED))
+        assertEquals(NumberPresentation.RESTRICTED, NumberPresentation.fromTelecom(TelecomManager.PRESENTATION_RESTRICTED))
+        assertEquals(NumberPresentation.UNKNOWN, NumberPresentation.fromTelecom(TelecomManager.PRESENTATION_UNKNOWN))
+        assertEquals(NumberPresentation.PAYPHONE, NumberPresentation.fromTelecom(TelecomManager.PRESENTATION_PAYPHONE))
+        assertEquals(NumberPresentation.UNAVAILABLE, NumberPresentation.fromTelecom(TelecomManager.PRESENTATION_UNAVAILABLE))
+        assertEquals(NumberPresentation.PAYPHONE, CallUi.from(raw(presentation = TelecomManager.PRESENTATION_PAYPHONE)).presentation)
+    }
+
+    @Test
+    fun businessNameOnlyWhenVerifiedAndBelowContact() {
+        val base = raw(netName = "Netzname")
+        // Verifizierter Geschäftsanruf schlägt den Netz-Namen …
+        val business = CallUi.from(base.copy(isBusinessCall = true, assertedDisplayName = "Stadtwerke"))
+        assertEquals("Stadtwerke", business.name)
+        assertTrue(business.businessVerified)
+        // … aber nie den eigenen Kontakt.
+        val contact = CallUi.from(base.copy(contactDisplayName = "Erika", isBusinessCall = true, assertedDisplayName = "Stadtwerke"))
+        assertEquals("Erika", contact.name)
+        assertFalse(contact.businessVerified)
+        // Ohne Business-Flag wird der behauptete Name ignoriert.
+        val unverified = CallUi.from(base.copy(assertedDisplayName = "Deine Bank"))
+        assertEquals("Netzname", unverified.name)
+        assertFalse(unverified.businessVerified)
+    }
+
+    @Test
+    fun handleUriOnlyForVisibleTelNumbers() {
+        assertEquals("tel:+491701234567", CallUi.from(raw()).handleUri)
+        assertNull(CallUi.from(raw(presentation = TelecomManager.PRESENTATION_RESTRICTED)).handleUri)
+        assertNull(CallUi.from(raw(scheme = "sip", number = "alice@example.org")).handleUri)
+    }
 }

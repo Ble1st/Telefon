@@ -168,7 +168,7 @@ app/src/main/java/de/ble1st/telefon/
 | 13 | `112` eintippen | **Nicht anrufen!** Nur prüfen, dass nichts automatisch passiert | – |
 | 14 | Rolle in den Samsung-Einstellungen zurück auf Samsung, App öffnen | Einrichtung erscheint wieder | `dialer=false`, `ACTION_DEFAULT_DIALER_CHANGED` (falls App lief) |
 
-### Phase 2 – Eingehender und laufender Anruf, vollständig
+### Phase 2 – Eingehender und laufender Anruf, vollständig — 🔧 umgesetzt 2026-09-28, am Gerät noch nicht getestet
 - **Klingelton (`Ringer`):**
   - Klingelton vom Kontakt (`CUSTOM_RINGTONE`) oder vom System,
   - Vibration mit `VibratorManager`, abgestimmt auf den Klingelmodus,
@@ -193,9 +193,39 @@ app/src/main/java/de/ble1st/telefon/
   - geschäftliche Anruferkennung (`EXTRA_ASSERTED_DISPLAY_NAME`, `EXTRA_IS_BUSINESS_CALL`).
 - Anzeige der Disconnect-Cause (besetzt, abgelehnt, kein Netz …) für 2 s, danach schließen.
 
-**Testkarte:** Anruf bei gesperrtem Gerät → Vollbild. Bitte nicht stören an/aus. Lautstärketaste macht stumm. Umschalten Lautsprecher ↔ Hörmuschel ↔ Bluetooth-Headset. Halten. DTMF an eine Hotline. Näherungssensor. Ablehnen aus der Benachrichtigung. Im Log jeweils die Entscheidung des Klingeltons und die Endpoint-Wechsel.
+**Umgesetzt 2026-09-28 (Abweichungen fett):**
+- `telecom/Ringer`: Entscheidungskette Anruf-Filter-Stille → DND (Telecom-Extra; sonst `matchesCallFilter` auf IO mit 1,5 s Zeitlimit; ohne READ_CONTACTS bei aktivem DND still) → Klingelmodus/Lautstärke/„Beim Klingeln vibrieren“ → Kontakt-Klingelton (`contacts/ContactLookup`) bzw. Standard. `Ringtone` (Loop, `USAGE_NOTIFICATION_RINGTONE`) + Vibration (`USAGE_RINGTONE`). **Anklopfton** (`ToneGenerator`, alle 4 s) statt Klingelton, wenn schon telefoniert wird. Manifest jetzt mit `IN_CALL_SERVICE_RINGING`.
+- `notify/CallNotifier`: CallStyle eingehend (HIGH, Kanal stumm, FSI) und laufend (DEFAULT, Chronometer, privat mit öffentlicher Version). **Die laufende Benachrichtigung trägt ebenfalls einen FSI** – CallStyle verlangt FGS oder FSI; auf einem DEFAULT-Kanal startet SystemUI ihn nie. „Annehmen“ → Activity (Trampolin-Verbot), „Ablehnen“/„Auflegen“ → nicht exportierter `NotificationActionReceiver`.
+- `TelefonInCallService`: eingehend nur über die Benachrichtigung; **Activity direkt nur, wenn Benachrichtigungen oder FSI nicht erlaubt sind**. Ausgehend sofort Activity.
+- `InCallActivity`: `setHideOverlayWindows(true)` (+ `HIDE_OVERLAY_WINDOWS`), `filterTouchesWhenObscured` auf dem ganzen Fenster, Näherungssensor nur bei Hörmuschel (freigegeben mit `RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY`), **Lautstärketaste beim Klingeln → `TelecomManager.silenceRinger`**.
+- `InCallScreen`: Kontaktfoto (IO, verkleinert), Präsentation (unterdrückt, Münztelefon, nicht verfügbar), Geschäftskennung nur bei `EXTRA_IS_BUSINESS_CALL` und nie vor dem eigenen Kontakt, **Wischen zum Annehmen/Ablehnen bei gesperrtem Gerät** (TalkBack: Custom Actions), Stumm/Tastatur/Audio/Halten, Audio als Umschalter (nur Hörmuschel + Lautsprecher) oder Bottom-Sheet (Bluetooth-Namen bereinigt), DTMF (gedrückt halten = Ton, Ziffern nie im Log), Rückfrage bei `onPostDialWait`, Disconnect-Grund 2 s (`CallRepository.ended`).
 
-### Phase 3 – Wählen, SIM-Auswahl, Sondercodes
+**Testkarte Phase 2** (Zweitgerät als Anrufer; vorher Marker setzen):
+| # | Aktion | Erwartet | Log |
+|---|---|---|---|
+| 1 | Update installieren, App öffnen, Einrichtung Schritt 4 | Vollbild erlaubt | Kopf: `canUseFullScreenIntent: true` |
+| 2 | Anruf, Handy **entsperrt** | Heads-up im CallStyle (Annehmen/Ablehnen), **unser** Klingelton + Vibration | `Eingehend: Anzeige über Benachrichtigung/Vollbild`, `Benachrichtigung eingehend … fsiErlaubt=true`, `Klingel-Entscheidung …: Ton=true Vibration=… – Klingelmodus normal …`, `Klingelton läuft` |
+| 3 | In der Heads-up „Ablehnen“ | Klingeln stoppt, Anrufer wird abgewiesen | `Aktion de.ble1st.telefon.action.DECLINE`, `Befehl reject`, `Klingeln beendet` |
+| 4 | Anruf, Handy **gesperrt**, Bildschirm aus | Bildschirm geht an, Anruf-Bildschirm mit **Schieberegler** | `InCallActivity onCreate action=…SHOW_CALL` |
+| 5 | Regler nur halb ziehen, loslassen | springt zurück, nichts passiert | `Wischen abgebrochen bei … %` |
+| 6 | Regler ganz nach rechts | angenommen, Timer läuft | `Wischen → Annehmen`, `Befehl answer`, `ACTIVE` |
+| 7 | Handy ans Ohr | Bildschirm aus, beim Wegnehmen wieder an | `Näherungssensor aktiv` / `frei` |
+| 8 | Lautsprecher antippen, nochmal | Umschalten Hörmuschel ↔ Lautsprecher; Näherungssensor aus bei Lautsprecher | `requestCallEndpointChange → SPEAKER`, `Audio-Ausgang → SPEAKER`, `Näherungssensor frei (kein Hörmuschel-Gespräch)` |
+| 9 | Bluetooth-Headset verbinden, Audio antippen | Auswahlliste mit Headset-Namen | `Verfügbare Audio-Ausgänge: …BLUETOOTH…` |
+| 10 | Stumm | Gegenseite hört nichts | `setMuted(true)`, `Stummschaltung → true` |
+| 11 | Halten / nochmal | Gegenseite hört Wartemusik/Stille, Zustand „Gehalten“ | `Befehl hold`, `HOLDING`, `Befehl unhold` |
+| 12 | Tastatur, Hotline-Menü mit Ziffern bedienen | Hotline reagiert; Ziffern stehen auf dem Bildschirm, **nicht** im Log | `Befehl playDtmf`/`stopDtmf` ohne Ziffer |
+| 13 | Home drücken | laufende Benachrichtigung mit Dauer + Auflegen; Tippen bringt den Bildschirm zurück | `Benachrichtigung laufend` |
+| 14 | Gegenseite legt auf | „Beendet“ bzw. Grund 2 s sichtbar, dann schließt der Bildschirm | `Anruf entfernt`, `Keine Anrufe mehr – beende Anruf-Bildschirm` |
+| 15 | Anruf, beim Klingeln **Lautstärketaste** | Klingeln verstummt, Anruf klingelt weiter optisch | `Lautstärketaste beim Klingeln → silenceRinger`, `onSilenceRinger`, `Klingeln beendet … stummgeschaltet` |
+| 16 | Bitte nicht stören an (Kontakt nicht ausgenommen), Anruf | still, nur Benachrichtigung | `Klingel-Entscheidung …: Ton=false … Bitte nicht stören …` |
+| 17 | Klingelmodus Vibration / lautlos | nur Vibration / still | `Klingelmodus vibrieren` / `lautlos` |
+| 18 | Anruf mit unterdrückter Nummer | „Unterdrückte Nummer“ | `presentation=RESTRICTED` |
+| 19 | Während eines Gesprächs ruft ein Dritter an | Anklopfton im Hörer statt Klingelton | `Anklopfen id=…: Anklopfton statt Klingelton` |
+| 20 | Nummer mit `;1234` wählen (z. B. Mailbox + PIN) | nach Verbinden Rückfrage „Weitere Ziffern senden?“ | `onPostDialWait (Rest: 4 Zeichen)`, `postDialContinue(true)` |
+| 21 | Bildschirm-Overlay-App (z. B. Bubble) aktiv, Anruf | Overlay verschwindet auf dem Anruf-Bildschirm | – |
+
+### Phase 3 – Wählen, SIM-Auswahl, Sondercodes — 🔧 umgesetzt 2026-09-28, am Gerät noch nicht getestet
 - **Wähltastatur** (M3 Expressive, große Tasten, Haptik, lange Taste `0` → `+`, `1` → Mailbox), Einfügen mit Bereinigung, Formatieren während der Eingabe (`PhoneNumberUtils`).
 - **Wählen** nur über `placeCall`. **Mehrere SIMs:**
   - `STATE_SELECT_PHONE_ACCOUNT` mit `EXTRA_SUGGESTED_PHONE_ACCOUNTS`, dann `phoneAccountSelected`,
@@ -209,7 +239,30 @@ app/src/main/java/de/ble1st/telefon/
 - **Mailbox:** `voicemail:`-URI bzw. `getVoiceMailNumber`.
 - **T9-Suche** über Kontakte und Anrufliste während der Eingabe.
 
-**Testkarte:** Wählen mit beiden SIMs, fragen bzw. Standard. `*#06#`, `*100#` (Guthaben, je nach Netz). `112` eintippen → Notruf-Kennzeichnung im Log und in der Oberfläche, **nicht** wählen. Wählen über einen `tel:`-Link aus dem Browser.
+**Umgesetzt 2026-09-28 (Abweichungen fett):**
+- `ui/dial/DialScreen`: Tastatur mit Buchstaben, Haptik (`KEYBOARD_TAP`/`LONG_PRESS`, folgt der Systemeinstellung), lokale Tastentöne nur bei „Wähltastentöne“ an, lange `0` → `+`, lange `1` (leere Eingabe) → Mailbox, langes Löschen → alles weg, Einfügen aus der Zwischenablage (bereinigt), Anzeige formatiert mit `PhoneNumberUtils.formatNumber` (Land aus Netz/SIM), TalkBack-Aktionen für lange Tasten.
+- `dial/T9` + `contacts/DialerSearch`: Namens-Präfix pro Wort → Initialen → Nummer enthält Ziffern; Umlaute/ß gefaltet. Basis: alle Kontaktnummern + letzte 200 Anrufnummern ohne Kontakt, einmal auf IO geladen, im Speicher gefiltert. Tests.
+- `telecom/PhoneAccounts`: SIM-Liste mit bereinigtem Label, Farbe, Standard. Chips auf der Tastatur („Standard/Fragen“ oder SIM) → `EXTRA_PHONE_ACCOUNT_HANDLE`. Im Anruf-Bildschirm bei `SELECT_PHONE_ACCOUNT` Auswahl mit Vorschlagsgrund (`EXTRA_SUGGESTED_PHONE_ACCOUNTS`) und „Als Standard merken“ → `phoneAccountSelected`.
+- `dial/EmergencyGuard`: nur Kennzeichnung (rot, „Notruf wählen“), SIM-Vorauswahl wird verworfen, keine Sondercode-Auswertung; wirft die Prüfung, gilt die Nummer vorsichtshalber als Notruf.
+- `dial/SpecialCodes` + `SpecialCodeRunner`: `*#*#…#*#*` beim Tippen → `sendDialerSpecialCode`; `*#06#` → `getImei`, **ohne privilegierte Berechtigung erwartbar SecurityException → Hinweis auf Telefoninfo**. **MMI/USSD nicht über `handleMmi`, sondern über `placeCall`** – die Telefonie erkennt MMI im Wählstring selbst; die App zeigt nur „Dienstcode“ an. Tests.
+- **Nicht umgesetzt: Standard-SIM pro Kontakt** – braucht die eigene DB, kommt mit ihr (Phase 6).
+
+**Testkarte Phase 3:**
+| # | Aktion | Erwartet | Log |
+|---|---|---|---|
+| 1 | Wählen-FAB, Ziffern tippen | Vibration + Tastenton (falls in den Systemeinstellungen an), Nummer formatiert (`0170 1234567`) | – |
+| 2 | `5367` tippen (bei Kontakt „Jens“) | Kontakt oben in der Liste, Tippen übernimmt die Nummer | `Suchbasis geladen: N Kontaktnummern, M weitere …` |
+| 3 | Lange `0` | `+` erscheint | – |
+| 4 | Lange Löschen | Eingabe leer | – |
+| 5 | Nummer kopieren (z. B. aus einer Mail mit Leerzeichen/Klammern), Einfügen-Knopf | bereinigt eingefügt | `Nummer eingefügt (… Zeichen, bereinigt)` |
+| 6 | Leere Eingabe, lange `1` | Mailbox wird angerufen | `Taste 1 lang → Mailbox`, `Mailbox: Nummer hinterlegt=…`, `placeCall voicemail:` |
+| 7 | Zwei SIMs: Chip „Standard/Fragen“, anrufen | Telecom nimmt die Standard-SIM oder fragt → unser Auswahl-Bildschirm | `SIM-Auswahl: 2 Konten …`, `SIM gewählt: #…`, `phoneAccountSelected` |
+| 8 | Chip SIM 2 wählen, anrufen | ruft ohne Rückfrage über SIM 2 an | `SIM vorgewählt: #2`, `placeCall … sim=vorgewählt` |
+| 9 | `112` tippen, **nicht anrufen** | rote Kennzeichnung „Notrufnummer“, Knopf rot, SIM-Chips verschwinden | `Eingabe ist eine Notrufnummer …` |
+| 10 | `*#06#` | Dialog: IMEI oder Hinweis auf Telefoninfo | `Sondercode erkannt: Imei`, `*#06#: …` |
+| 11 | `*#*#4636#*#*` | System-Testmenü (falls Samsung es zulässt) | `Geheimcode (4 Ziffern) an das System übergeben` |
+| 12 | `*100#` (bzw. Guthaben-Code deines Netzes), anrufen | Hinweis „Dienstcode“; Antwort des Netzes als System-Dialog | `placeCall tel:… (MMI/USSD)` |
+| 13 | `tel:`-Link im Browser | Tastatur vorbefüllt, wählt nicht selbst | wie Phase 1 |
 
 ### Phase 4 – Anrufliste, Kontakte, verpasste Anrufe
 - **Anrufliste** aus `CallLog.Calls`: Seitenweise laden, nach Nummer und Tag gruppieren, Filter (verpasst, SIM), Einträge löschen, Rückruf, SIM-Kennzeichnung, bei Anrufen über SIM die Kennzeichnung „verifiziert“.

@@ -2,6 +2,7 @@
     <string name="app_name">Telefon</string>
 
     <string name="action_cancel">Abbrechen</string>
+    <string name="action_ok">OK</string>
     <string name="action_more">Mehr</string>
     <string name="action_back">Zurück</string>
     <string name="action_settings">Einstellungen</string>
@@ -47,16 +48,26 @@
     <string name="setup_permissions_body">Kontakte (Namen anzeigen), Anrufliste, Telefonstatus (SIM-Auswahl), Anrufe tätigen und Benachrichtigungen. Die Standard-Telefon-App bekommt viele davon automatisch.</string>
     <string name="setup_permissions_action">Erteilen</string>
     <string name="setup_fsi_title">Vollbild bei Anrufen</string>
-    <string name="setup_fsi_body">Zeigt eingehende Anrufe auch bei gesperrtem Bildschirm groß an. Wird ab Phase 2 genutzt.</string>
+    <string name="setup_fsi_body">Zeigt eingehende Anrufe auch bei gesperrtem Bildschirm groß an.</string>
     <string name="setup_fsi_action">Einstellung öffnen</string>
     <string name="setup_done">Fertig</string>
     <string name="setup_later">Später</string>
 
-    <!-- Wählen (minimal, Phase 1) -->
-    <string name="dial_number">Rufnummer</string>
+    <!-- Wählen -->
     <string name="dial_voicemail">Mailbox</string>
     <string name="dial_call">Anrufen</string>
-    <string name="dial_phase_hint">Einfache Eingabe zum Testen – die Wähltastatur kommt in Phase 3.</string>
+    <string name="dial_call_emergency">Notruf wählen</string>
+    <string name="dial_emergency">Notrufnummer</string>
+    <string name="dial_mmi_hint">Dienstcode – Antwort kommt vom Netz</string>
+    <string name="dial_backspace">Löschen</string>
+    <string name="dial_clear">Alles löschen</string>
+    <string name="dial_paste">Einfügen</string>
+    <string name="dial_paste_empty">Keine Nummer in der Zwischenablage</string>
+    <string name="dial_sim_ask">Standard/Fragen</string>
+    <string name="dial_sim_default">Standard (%1$s)</string>
+    <string name="dial_special_sent">Code an das System übergeben</string>
+    <string name="dial_special_failed">Code konnte nicht ausgeführt werden</string>
+    <string name="dial_imei_unavailable">Android gibt die IMEI nicht an Apps heraus. Du findest sie unter Einstellungen → Telefoninfo → Status.</string>
     <string name="dial_empty">Keine Nummer eingegeben</string>
     <string name="dial_no_permission">Berechtigung „Anrufe tätigen“ fehlt – siehe Einrichtung</string>
     <string name="dial_failed">Anruf konnte nicht gestartet werden</string>
@@ -80,6 +91,37 @@
     <string name="incall_verification_passed">Nummer vom Netz bestätigt</string>
     <string name="incall_verification_failed">Achtung: Nummer möglicherweise gefälscht</string>
     <string name="incall_name_suspicious">Achtung: Name enthält ähnlich aussehende Zeichen</string>
+    <string name="incall_business_verified">Vom Netz bestätigtes Unternehmen</string>
+    <string name="incall_presentation_restricted">Unterdrückte Nummer</string>
+    <string name="incall_presentation_payphone">Münztelefon</string>
+    <string name="incall_presentation_unavailable">Nummer nicht verfügbar</string>
+    <string name="incall_swipe_hint">Rechts: annehmen · Links: ablehnen</string>
+    <string name="incall_mute">Stumm</string>
+    <string name="incall_keypad">Tastatur</string>
+    <string name="incall_hold">Halten</string>
+    <string name="incall_audio_title">Audio-Ausgang</string>
+    <string name="incall_postdial_title">Weitere Ziffern senden?</string>
+    <string name="incall_postdial_body">Die Nummer enthält eine Wartepause. Danach werden gesendet: %1$s</string>
+    <string name="incall_postdial_send">Senden</string>
+    <string name="incall_select_sim">Mit welcher SIM anrufen?</string>
+    <string name="incall_sim_remember">Als Standard merken</string>
+    <string name="incall_sim_suggested">Vorgeschlagen</string>
+    <string name="incall_sim_suggested_frequent">Vorgeschlagen – für diese Nummer meist genutzt</string>
+    <string name="incall_sim_suggested_carrier">Vorgeschlagen – gleiches Netz wie der Angerufene</string>
+    <string name="incall_sim_none">Keine SIM verfügbar – Anruf mit Auflegen abbrechen</string>
+    <string name="endpoint_earpiece">Telefon</string>
+    <string name="endpoint_speaker">Lautsprecher</string>
+    <string name="endpoint_bluetooth">Bluetooth</string>
+    <string name="endpoint_wired">Kabel-Headset</string>
+    <string name="endpoint_streaming">Streaming</string>
+    <string name="endpoint_unknown">Unbekannt</string>
+
+    <!-- Benachrichtigungen -->
+    <string name="channel_incoming">Eingehende Anrufe</string>
+    <string name="channel_incoming_description">Anzeige und Vollbild bei eingehenden Anrufen. Der Klingelton kommt von der App selbst, nicht von diesem Kanal.</string>
+    <string name="channel_ongoing">Laufende Anrufe</string>
+    <string name="channel_ongoing_description">Laufender Anruf mit Dauer und Auflegen-Taste.</string>
+    <string name="notification_ongoing_public">Laufender Anruf</string>
 
     <!-- Logs -->
     <string name="logs_title">Protokoll</string>

@@ -22,6 +22,13 @@ object CallDescriber {
         append(" pres=").append(presentation(d.handlePresentation))
         append(" netName=").append(Redact.name(d.callerDisplayName)).append("/").append(presentation(d.callerDisplayNamePresentation))
         append(" contact=").append(Redact.name(d.contactDisplayName))
+        append(" photo=").append(d.contactPhotoUri != null)
+        d.extras?.let { x ->
+            if (x.containsKey(Call.EXTRA_IS_BUSINESS_CALL)) append(" business=").append(x.getBoolean(Call.EXTRA_IS_BUSINESS_CALL))
+            if (x.containsKey(Call.EXTRA_ASSERTED_DISPLAY_NAME)) append(" asserted=").append(Redact.name(x.getString(Call.EXTRA_ASSERTED_DISPLAY_NAME)))
+            if (x.containsKey(Call.EXTRA_SILENT_RINGING_REQUESTED)) append(" silentRinging=").append(x.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED))
+            if (x.containsKey(Call.EXTRA_IS_SUPPRESSED_BY_DO_NOT_DISTURB)) append(" dndSuppressed=").append(x.getBoolean(Call.EXTRA_IS_SUPPRESSED_BY_DO_NOT_DISTURB))
+        }
         append(" account=").append(account(d.accountHandle))
         append(" verif=").append(NumberVerification.fromTelecom(d.callerNumberVerificationStatus))
         append(" created=").append(d.creationTimeMillis)
@@ -49,6 +56,12 @@ object CallDescriber {
         verificationStatus = d.callerNumberVerificationStatus,
         disconnectCode = d.disconnectCause?.code,
         disconnectLabel = d.disconnectCause?.label?.toString(),
+        contactPhotoUri = d.contactPhotoUri?.toString(),
+        assertedDisplayName = d.extras?.getString(Call.EXTRA_ASSERTED_DISPLAY_NAME),
+        isBusinessCall = d.extras?.getBoolean(Call.EXTRA_IS_BUSINESS_CALL, false) == true,
+        silentRingingRequested = d.extras?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED, false) == true,
+        suppressedByDnd = d.extras?.takeIf { it.containsKey(Call.EXTRA_IS_SUPPRESSED_BY_DO_NOT_DISTURB) }
+            ?.getBoolean(Call.EXTRA_IS_SUPPRESSED_BY_DO_NOT_DISTURB),
     )
 
     /** Code + Grund (technisches Kürzel wie "REMOTE_HANGUP"); Label/Beschreibung laufen durch das Sicherheitsnetz. */

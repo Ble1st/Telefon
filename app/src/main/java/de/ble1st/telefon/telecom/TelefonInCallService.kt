@@ -7,7 +7,11 @@ import android.telecom.CallEndpoint
 import android.telecom.InCallService
 import de.ble1st.telefon.log.LogSystem
 import de.ble1st.telefon.log.TLog
+import de.ble1st.telefon.notify.CallNotifier
 import de.ble1st.telefon.ui.incall.InCallActivity
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Die Anruf-Oberfläche für Telecom. Telecom bindet diesen Service, sobald ein Anruf existiert, und
@@ -17,14 +21,31 @@ import de.ble1st.telefon.ui.incall.InCallActivity
  * scheitert das Binden, fällt Android auf die Telefon-App des Herstellers zurück. Kein Callback darf
  * eine Exception nach außen werfen, und nichts Schweres läuft hier auf dem Main-Thread.
  *
- * Phase 1: kein eigener Klingelton (Metadatum IN_CALL_SERVICE_RINGING fehlt noch, Telecom klingelt),
- * keine Benachrichtigung – die [InCallActivity] wird direkt gestartet. InCallService gehört zu den
- * vom System gebundenen Diensten, die Activities aus dem Hintergrund starten dürfen.
+ * Ab Phase 2 klingelt die App selbst ([Ringer], Manifest: IN_CALL_SERVICE_RINGING) und zeigt
+ * Anrufe über CallStyle-Benachrichtigungen ([CallNotifier]):
+ * - eingehend → Heads-up bzw. Vollbild über den Full-Screen-Intent (System entscheidet je nach
+ *   Sperrzustand). Nur wenn das nicht geht (Benachrichtigungen/Vollbild nicht erlaubt), startet der
+ *   Service die [InCallActivity] direkt – InCallService darf Activities aus dem Hintergrund starten.
+ * - ausgehend → Anruf-Bildschirm sofort (du hast gerade selbst gewählt).
  */
 class TelefonInCallService : InCallService() {
+    private val scope = MainScope()
+    private lateinit var ringer: Ringer
+    private lateinit var notifier: CallNotifier
+
     override fun onCreate() {
         super.onCreate()
         TLog.i(TAG, "onCreate")
+        ringer = Ringer(this, scope)
+        notifier = CallNotifier(this)
+        scope.launch {
+            CallRepository.calls.collect { calls ->
+                safe("Anrufliste verarbeiten") {
+                    ringer.onCalls(calls)
+                    notifier.update(calls)
+                }
+            }
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? {
@@ -47,13 +68,26 @@ class TelefonInCallService : InCallService() {
 
     override fun onDestroy() {
         TLog.i(TAG, "onDestroy")
+        safe("onDestroy") {
+            ringer.release()
+            notifier.cancelAll()
+        }
+        scope.cancel()
         super.onDestroy()
     }
 
     override fun onCallAdded(call: Call) {
         safe("onCallAdded") {
             CallRepository.add(call)
-            showUi("onCallAdded")
+            val state = CallState.fromTelecom(call.details.state)
+            val incoming = call.details.callDirection == Call.Details.DIRECTION_INCOMING
+            when {
+                incoming && state == CallState.RINGING && notifier.canShowIncomingUi() ->
+                    TLog.i(TAG, "Eingehend: Anzeige über Benachrichtigung/Vollbild")
+                incoming && state == CallState.RINGING ->
+                    showUi("eingehend, Benachrichtigung/Vollbild nicht erlaubt → Activity direkt")
+                else -> showUi("onCallAdded state=$state")
+            }
         }
     }
 
@@ -62,7 +96,10 @@ class TelefonInCallService : InCallService() {
     }
 
     override fun onCanAddCallChanged(canAddCall: Boolean) {
-        safe("onCanAddCallChanged") { TLog.d(TAG, "onCanAddCallChanged → $canAddCall") }
+        safe("onCanAddCallChanged") {
+            TLog.d(TAG, "onCanAddCallChanged → $canAddCall")
+            CallRepository.onCanAddCall(canAddCall)
+        }
     }
 
     override fun onBringToForeground(showDialpad: Boolean) {
@@ -73,7 +110,10 @@ class TelefonInCallService : InCallService() {
     }
 
     override fun onSilenceRinger() {
-        safe("onSilenceRinger") { TLog.i(TAG, "onSilenceRinger – in Phase 1 klingelt Telecom selbst und schaltet auch selbst stumm") }
+        safe("onSilenceRinger") {
+            TLog.i(TAG, "onSilenceRinger (Lautstärke-/Ein-Taste)")
+            ringer.silence("onSilenceRinger")
+        }
     }
 
     override fun onConnectionEvent(call: Call, event: String, extras: android.os.Bundle?) {
@@ -105,6 +145,7 @@ class TelefonInCallService : InCallService() {
         try {
             startActivity(
                 Intent(this, InCallActivity::class.java)
+                    .setAction(InCallActivity.ACTION_SHOW)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             )
             TLog.d(TAG, "InCallActivity gestartet ($reason)")

@@ -23,6 +23,11 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Phase 2: eigener Klingelton/Vibration, Näherungssensor im Gespräch, Overlays anderer Apps
+         über dem Anruf-Bildschirm ausblenden (Tapjacking-Schutz). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
 
     <!-- intentMatchingFlags: Android 16 „Safer Intents“ – explizite Intents müssen zum Filter der
          Zielkomponente passen, Intents ohne Action treffen keinen Filter. Unter Android 15 wird das
@@ -88,14 +93,17 @@
 
         <!-- Die Anruf-Oberfläche für Telecom. MUSS exportiert sein (sonst scheitert das Binden und
              Android fällt auf die System-App zurück); geschützt über BIND_INCALL_SERVICE, das nur
-             das System hält. IN_CALL_SERVICE_RINGING kommt erst mit dem eigenen Klingelton (Phase 2) –
-             bis dahin klingelt Telecom. -->
+             das System hält. IN_CALL_SERVICE_RINGING: Klingelton und Vibration macht die App selbst
+             (Ringer: Bitte-nicht-stören, Kontakt-Klingelton, Anklopfton). -->
         <service
             android:name=".telecom.TelefonInCallService"
             android:exported="true"
             android:permission="android.permission.BIND_INCALL_SERVICE">
             <meta-data
                 android:name="android.telecom.IN_CALL_SERVICE_UI"
+                android:value="true" />
+            <meta-data
+                android:name="android.telecom.IN_CALL_SERVICE_RINGING"
                 android:value="true" />
             <intent-filter>
                 <action android:name="android.telecom.InCallService" />
@@ -111,6 +119,12 @@
                 <action android:name="android.telecom.CallScreeningService" />
             </intent-filter>
         </service>
+
+        <!-- Ablehnen/Auflegen aus der Anruf-Benachrichtigung. Nicht exportiert: nur die eigenen
+             (expliziten, unveränderlichen) PendingIntents erreichen ihn. -->
+        <receiver
+            android:name=".notify.NotificationActionReceiver"
+            android:exported="false" />
 
         <!-- Nur für den Log-Export (ZIP im Cache → Share-Sheet). -->
         <provider

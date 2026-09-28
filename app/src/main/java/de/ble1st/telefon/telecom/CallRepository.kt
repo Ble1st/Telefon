@@ -1,9 +1,14 @@
 package de.ble1st.telefon.telecom
 
+import android.content.Context
+import android.os.Handler
 import android.os.Looper
+import android.os.OutcomeReceiver
 import android.telecom.Call
 import android.telecom.CallEndpoint
+import android.telecom.CallEndpointException
 import android.telecom.InCallService
+import android.telecom.PhoneAccountHandle
 import android.telecom.VideoProfile
 import de.ble1st.telefon.log.TLog
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,17 +24,30 @@ import java.lang.ref.WeakReference
 object CallRepository {
     private const val TAG = "CallRepo"
 
+    /** So lange bleibt ein beendeter Anruf mit seinem Grund („Besetzt“, „Beendet“) sichtbar. */
+    const val ENDED_DISPLAY_MS = 2_000L
+
+    private val main = Handler(Looper.getMainLooper())
     private val telecomCalls = LinkedHashMap<String, Call>()
     private val callbacks = HashMap<String, Call.Callback>()
     private val lastDescription = HashMap<String, String>()
+    private val postDialWaits = HashMap<String, String>()
 
     private val _calls = MutableStateFlow<List<CallUi>>(emptyList())
     val calls: StateFlow<List<CallUi>> = _calls.asStateFlow()
 
+    /** Zuletzt beendeter Anruf, für [ENDED_DISPLAY_MS] nach onCallRemoved; danach null. */
+    private val _ended = MutableStateFlow<CallUi?>(null)
+    val ended: StateFlow<CallUi?> = _ended.asStateFlow()
+    private val clearEnded = Runnable { _ended.value = null }
+
     private val _audio = MutableStateFlow(AudioState())
     val audio: StateFlow<AudioState> = _audio.asStateFlow()
 
-    /** Nur für die Audio-Befehle (Phase 2). Schwach gehalten und bei onUnbind gelöscht – das
+    private val _canAddCall = MutableStateFlow(false)
+    val canAddCall: StateFlow<Boolean> = _canAddCall.asStateFlow()
+
+    /** Für Stummschalten und Audio-Ausgang. Schwach gehalten und bei onUnbind gelöscht – das
      * Singleton darf den Service nicht über seine Lebenszeit hinaus festhalten. */
     @Volatile
     private var service: WeakReference<InCallService>? = null
@@ -50,8 +68,9 @@ object CallRepository {
         if (telecomCalls.isNotEmpty()) {
             // Telecom löst die Bindung eigentlich erst, wenn alle Anrufe weg sind.
             TLog.w(TAG, "InCallService gelöst, obwohl noch ${telecomCalls.size} Anruf(e) bekannt sind – räume auf")
-            telecomCalls.keys.toList().forEach { id -> telecomCalls[id]?.let(::remove) }
+            telecomCalls.values.toList().forEach(::remove)
         }
+        _audio.value = AudioState()
     }
 
     fun add(call: Call) {
@@ -65,8 +84,9 @@ object CallRepository {
         val cb = LoggingCallback(id)
         callbacks[id] = cb
         call.registerCallback(cb)
-        TLog.i(TAG, "Anruf hinzugefügt: ${CallDescriber.details(call.details)}")
-        lastDescription[id] = CallDescriber.details(call.details)
+        val description = CallDescriber.details(call.details)
+        lastDescription[id] = description
+        TLog.i(TAG, "Anruf hinzugefügt: $description")
         publish()
     }
 
@@ -76,13 +96,27 @@ object CallRepository {
         callbacks.remove(id)?.let(call::unregisterCallback)
         telecomCalls.remove(id)
         lastDescription.remove(id)
+        postDialWaits.remove(id)
+        val last = CallUi.from(CallDescriber.raw(call.details))
         TLog.i(TAG, "Anruf entfernt: id=$id, letzter Stand: ${CallDescriber.details(call.details)}; verbleibend=${telecomCalls.size}")
+        if (telecomCalls.isEmpty()) {
+            main.removeCallbacks(clearEnded)
+            _ended.value = last
+            main.postDelayed(clearEnded, ENDED_DISPLAY_MS)
+        }
         publish()
     }
 
     fun onAudio(update: (AudioState) -> AudioState) {
         _audio.value = update(_audio.value)
     }
+
+    fun onCanAddCall(canAdd: Boolean) {
+        _canAddCall.value = canAdd
+    }
+
+    /** Für Ringer/Benachrichtigung: der Telecom-Anruf zu einer id (nur lesend verwenden). */
+    internal fun telecomCall(id: String): Call? = telecomCalls[id]
 
     // --- Befehle aus der Oberfläche -------------------------------------------------------------
 
@@ -91,6 +125,68 @@ object CallRepository {
     fun reject(id: String) = command("reject", id) { it.reject(Call.REJECT_REASON_DECLINED) }
 
     fun disconnect(id: String) = command("disconnect", id) { it.disconnect() }
+
+    fun hold(id: String) = command("hold", id) { it.hold() }
+
+    fun unhold(id: String) = command("unhold", id) { it.unhold() }
+
+    /** DTMF: Ton läuft, bis [stopDtmf] kommt (Taste gedrückt halten = langer Ton). */
+    fun playDtmf(id: String, digit: Char) {
+        if (digit !in DTMF_CHARS) {
+            TLog.w(TAG, "DTMF: ungültiges Zeichen verworfen")
+            return
+        }
+        // Die Ziffer selbst wird nicht geloggt (PINs bei Hotlines/Mailbox).
+        command("playDtmf", id) { it.playDtmfTone(digit) }
+    }
+
+    fun stopDtmf(id: String) = command("stopDtmf", id) { it.stopDtmfTone() }
+
+    fun postDialContinue(id: String, proceed: Boolean) {
+        postDialWaits.remove(id)
+        command("postDialContinue($proceed)", id) { it.postDialContinue(proceed) }
+        publish()
+    }
+
+    /** SIM-Auswahl für einen Anruf im Zustand SELECT_PHONE_ACCOUNT (Liste siehe [accountChoices]). */
+    fun selectAccount(id: String, handle: PhoneAccountHandle, setDefault: Boolean) =
+        command("phoneAccountSelected(setDefault=$setDefault)", id) { it.phoneAccountSelected(handle, setDefault) }
+
+    fun accountChoices(context: Context, id: String): List<PhoneAccounts.Account> {
+        checkMain()
+        val call = telecomCalls[id] ?: return emptyList()
+        return PhoneAccounts.choicesFor(context, call.details)
+    }
+
+    fun setMuted(muted: Boolean) {
+        checkMain()
+        val s = service?.get()
+        if (s == null) {
+            TLog.w(TAG, "setMuted($muted): kein InCallService angebunden")
+            return
+        }
+        TLog.i(TAG, "Befehl setMuted($muted)")
+        runCatching { s.setMuted(muted) }.onFailure { TLog.e(TAG, "setMuted fehlgeschlagen", it) }
+    }
+
+    fun requestEndpoint(endpoint: CallEndpoint) {
+        checkMain()
+        val s = service?.get()
+        if (s == null) {
+            TLog.w(TAG, "requestEndpoint: kein InCallService angebunden")
+            return
+        }
+        TLog.i(TAG, "Befehl requestCallEndpointChange → ${CallDescriber.endpoint(endpoint)}")
+        try {
+            s.requestCallEndpointChange(endpoint, s.mainExecutor, object : OutcomeReceiver<Void, CallEndpointException> {
+                override fun onResult(result: Void?) = TLog.i(TAG, "Audio-Ausgang gewechselt → ${CallDescriber.endpoint(endpoint)}")
+                override fun onError(error: CallEndpointException) =
+                    TLog.w(TAG, "Audio-Ausgang-Wechsel abgelehnt: code=${error.code} ${error.message}")
+            })
+        } catch (t: Throwable) {
+            TLog.e(TAG, "requestCallEndpointChange fehlgeschlagen", t)
+        }
+    }
 
     private inline fun command(name: String, id: String, block: (Call) -> Unit) {
         checkMain()
@@ -108,7 +204,9 @@ object CallRepository {
     }
 
     private fun publish() {
-        _calls.value = telecomCalls.values.map { CallUi.from(CallDescriber.raw(it.details)) }
+        _calls.value = telecomCalls.map { (id, call) ->
+            CallUi.from(CallDescriber.raw(call.details)).copy(postDialWait = postDialWaits[id])
+        }
     }
 
     private fun checkMain() {
@@ -116,6 +214,8 @@ object CallRepository {
             TLog.e(TAG, "Zugriff außerhalb des Main-Threads (${Thread.currentThread().name})", IllegalStateException())
         }
     }
+
+    private val DTMF_CHARS = "0123456789*#ABCD".toSet()
 
     /** Protokolliert jeden Callback; Details nur, wenn sich die Beschreibung geändert hat. */
     private class LoggingCallback(private val id: String) : Call.Callback() {
@@ -134,8 +234,12 @@ object CallRepository {
             publish()
         }
 
-        override fun onPostDialWait(call: Call, remainingPostDialSequence: String?) =
-            TLog.i(TAG, "id=$id onPostDialWait (Rest: ${remainingPostDialSequence?.length ?: 0} Zeichen) – Rückfrage kommt in Phase 2")
+        override fun onPostDialWait(call: Call, remainingPostDialSequence: String?) {
+            // Inhalt nie loggen (typisch: PIN für Mailbox/Konferenz).
+            TLog.i(TAG, "id=$id onPostDialWait (Rest: ${remainingPostDialSequence?.length ?: 0} Zeichen) → Rückfrage")
+            postDialWaits[id] = remainingPostDialSequence.orEmpty()
+            publish()
+        }
 
         override fun onConnectionEvent(call: Call, event: String, extras: android.os.Bundle?) =
             TLog.i(TAG, "id=$id onConnectionEvent $event extras=${CallDescriber.keys(extras)}")
