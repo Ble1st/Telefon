@@ -3,6 +3,11 @@
 
     <string name="action_cancel">Abbrechen</string>
     <string name="action_ok">OK</string>
+    <string name="action_delete">Löschen</string>
+    <string name="action_sms">Nachricht</string>
+    <string name="action_copy">Kopieren</string>
+    <string name="action_clear">Leeren</string>
+    <string name="no_app_for_action">Keine passende App installiert</string>
     <string name="action_more">Mehr</string>
     <string name="action_back">Zurück</string>
     <string name="action_settings">Einstellungen</string>
@@ -13,10 +18,46 @@
     <string name="nav_contacts">Kontakte</string>
     <string name="nav_dialpad">Wählen</string>
     <string name="nav_return_to_call">Zurück zum Anruf</string>
-    <string name="placeholder_phase">Kommt in Phase %1$d</string>
-    <string name="placeholder_favorites">Favoriten und häufige Kontakte</string>
-    <string name="placeholder_calllog">Anrufliste mit verpassten Anrufen und Rückruf</string>
-    <string name="placeholder_contacts">Kontakte mit Suche</string>
+
+    <!-- Anrufliste -->
+    <string name="calllog_filter_all">Alle</string>
+    <string name="calllog_filter_missed">Verpasst</string>
+    <string name="calllog_today">Heute</string>
+    <string name="calllog_yesterday">Gestern</string>
+    <string name="calllog_empty">Noch keine Anrufe</string>
+    <string name="calllog_empty_missed">Keine verpassten Anrufe</string>
+    <string name="calllog_no_permission">Zum Anzeigen der Anrufliste fehlt die Berechtigung „Anrufliste“.</string>
+    <string name="calllog_call_back">Zurückrufen</string>
+    <string name="calllog_open_contact">Kontakt</string>
+    <string name="calllog_add_contact">Zu Kontakten</string>
+    <string name="calllog_history">Verlauf</string>
+    <string name="calllog_delete_all">Anrufliste leeren</string>
+    <string name="calllog_delete_all_title">Ganze Anrufliste löschen?</string>
+    <string name="calllog_delete_all_body">Alle Einträge werden aus der Anrufliste des Systems entfernt. Das lässt sich nicht rückgängig machen.</string>
+    <plurals name="calllog_delete_title">
+        <item quantity="one">Eintrag löschen?</item>
+        <item quantity="other">%1$d Einträge löschen?</item>
+    </plurals>
+    <string name="calltype_incoming">Eingehend</string>
+    <string name="calltype_outgoing">Ausgehend</string>
+    <string name="calltype_missed">Verpasst</string>
+    <string name="calltype_voicemail">Mailbox</string>
+    <string name="calltype_rejected">Abgelehnt</string>
+    <string name="calltype_blocked">Blockiert</string>
+    <string name="calltype_elsewhere">Auf anderem Gerät angenommen</string>
+    <string name="calltype_unknown">Unbekannt</string>
+
+    <!-- Kontakte und Favoriten -->
+    <string name="contacts_search">Kontakte durchsuchen</string>
+    <string name="contacts_new">Neuer Kontakt</string>
+    <string name="contacts_edit">Bearbeiten</string>
+    <string name="contacts_empty">Keine Kontakte mit Telefonnummer</string>
+    <string name="contacts_no_match">Kein Kontakt gefunden</string>
+    <string name="contacts_no_numbers">Keine Telefonnummer</string>
+    <string name="contacts_primary">Standard</string>
+    <string name="contacts_no_permission">Zum Anzeigen der Kontakte fehlt die Berechtigung „Kontakte“.</string>
+    <string name="favorites_empty">Noch keine Favoriten. Markiere Kontakte in der Kontakte-App mit dem Stern.</string>
+    <string name="favorites_frequent">Häufig</string>
 
     <!-- Einstellungen -->
     <string name="settings_title">Einstellungen</string>
@@ -122,6 +163,13 @@
     <string name="channel_ongoing">Laufende Anrufe</string>
     <string name="channel_ongoing_description">Laufender Anruf mit Dauer und Auflegen-Taste.</string>
     <string name="notification_ongoing_public">Laufender Anruf</string>
+    <string name="channel_missed">Verpasste Anrufe</string>
+    <string name="channel_missed_description">Hinweis auf verpasste Anrufe mit Rückruf und Nachricht.</string>
+    <string name="missed_title_one">Verpasster Anruf</string>
+    <plurals name="missed_title_many">
+        <item quantity="one">%1$d verpasster Anruf</item>
+        <item quantity="other">%1$d verpasste Anrufe</item>
+    </plurals>
 
     <!-- Logs -->
     <string name="logs_title">Protokoll</string>

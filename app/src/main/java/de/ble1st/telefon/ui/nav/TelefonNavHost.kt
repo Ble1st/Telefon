@@ -50,7 +50,12 @@ import de.ble1st.telefon.telecom.DialerRoles
 import de.ble1st.telefon.log.TLog
 import de.ble1st.telefon.ui.logs.LogsScreen
 import de.ble1st.telefon.ui.dial.DialScreen
-import de.ble1st.telefon.ui.placeholder.PlaceholderScreen
+import de.ble1st.telefon.ui.calllog.CallLogScreen
+import de.ble1st.telefon.ui.contacts.ContactDetailScreen
+import de.ble1st.telefon.ui.contacts.ContactsScreen
+import de.ble1st.telefon.ui.contacts.FavoritesScreen
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import de.ble1st.telefon.ui.setup.SetupScreen
 import de.ble1st.telefon.ui.settings.SettingsScreen
 
@@ -62,6 +67,8 @@ private object Routes {
     const val SETTINGS = "settings"
     const val LOGS = "logs"
     const val SETUP = "setup"
+    const val CONTACT = "contact/{id}"
+    fun contact(id: Long) = "contact/$id"
 }
 
 private enum class TopLevel(
@@ -87,10 +94,20 @@ fun TelefonNavHost(vm: MainViewModel, nav: NavHostController = rememberNavContro
     val currentRoute = backStack?.destination?.route
     val topLevel = TopLevel.entries.firstOrNull { it.route == currentRoute }
     val dialRequest by vm.dialRequest.collectAsStateWithLifecycle()
+    val missedRequest by vm.missedRequest.collectAsStateWithLifecycle()
 
     // Wähl-Intent einer anderen App → Wähltastatur (nur vorbefüllen, nie selbst wählen).
     LaunchedEffect(dialRequest) {
         if (dialRequest != null && currentRoute != Routes.DIALPAD) nav.navigate(Routes.DIALPAD) { launchSingleTop = true }
+    }
+    // „Verpasste Anrufe“ (Benachrichtigung/ACTION_VIEW) → Anrufliste; den Filter setzt der Bildschirm.
+    LaunchedEffect(missedRequest) {
+        if (missedRequest != null && currentRoute != Routes.CALLLOG) {
+            nav.navigate(Routes.CALLLOG) {
+                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+            }
+        }
     }
     // Nicht (mehr) Standard-Telefon-App → Einrichtung zeigen, außer du hast „Später“ gewählt.
     LifecycleResumeEffect(Unit) {
@@ -104,17 +121,28 @@ fun TelefonNavHost(vm: MainViewModel, nav: NavHostController = rememberNavContro
 
     val openSettings = { nav.navigate(Routes.SETTINGS) }
     val openDialpad = { nav.navigate(Routes.DIALPAD) }
+    val openSetup = { nav.navigate(Routes.SETUP) }
+    val openContact = { id: Long -> nav.navigate(Routes.contact(id)) }
 
     val host: @Composable () -> Unit = {
         NavHost(nav, startDestination = Routes.CALLLOG) {
             composable(Routes.FAVORITES) {
-                PlaceholderScreen(R.string.nav_favorites, R.string.placeholder_favorites, phase = 4, Icons.Outlined.StarOutline, openSettings, openDialpad)
+                FavoritesScreen(onOpenContact = openContact, onOpenSettings = openSettings, onOpenDialpad = openDialpad)
             }
             composable(Routes.CALLLOG) {
-                PlaceholderScreen(R.string.nav_calllog, R.string.placeholder_calllog, phase = 4, Icons.Outlined.History, openSettings, openDialpad)
+                CallLogScreen(
+                    missedRequest = missedRequest,
+                    onMissedRequestHandled = { vm.missedRequest.value = null },
+                    onOpenSettings = openSettings,
+                    onOpenDialpad = openDialpad,
+                    onOpenSetup = openSetup,
+                )
             }
             composable(Routes.CONTACTS) {
-                PlaceholderScreen(R.string.nav_contacts, R.string.placeholder_contacts, phase = 4, Icons.Outlined.Contacts, openSettings, openDialpad)
+                ContactsScreen(onOpenContact = openContact, onOpenSettings = openSettings, onOpenSetup = openSetup)
+            }
+            composable(Routes.CONTACT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                ContactDetailScreen(contactId = entry.arguments?.getLong("id") ?: -1L, onBack = { nav.popBackStack() })
             }
             composable(Routes.DIALPAD) {
                 DialScreen(prefill = dialRequest, onBack = {
@@ -178,9 +206,7 @@ fun TelefonNavHost(vm: MainViewModel, nav: NavHostController = rememberNavContro
     }
 }
 
-/**
- * Weg zurück in einen laufenden Anruf, solange es noch keine Anruf-Benachrichtigung gibt (Phase 2).
- */
+/** Weg zurück in einen laufenden Anruf aus der Hauptansicht (zusätzlich zur Anruf-Benachrichtigung). */
 @Composable
 private fun ReturnToCallBanner() {
     val context = LocalContext.current

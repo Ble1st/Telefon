@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
+import android.provider.CallLog
 import android.telecom.TelecomManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -31,6 +32,13 @@ class MainViewModel : ViewModel() {
 
     fun offerDial(request: DialRequest) {
         dialRequest.value = PendingDial(++seq, request)
+    }
+
+    /** Anrufliste mit Filter „Verpasst“ öffnen (Benachrichtigung, ACTION_VIEW mit Anruflisten-Typ); Wert = laufende Nummer. */
+    val missedRequest = MutableStateFlow<Long?>(null)
+
+    fun offerMissed() {
+        missedRequest.value = ++seq
     }
 
     /** "Später" in der Einrichtung gilt bis zum Ende des Prozesses. */
@@ -77,6 +85,13 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null || intent.action == Intent.ACTION_MAIN) return
+        // Anrufliste anzeigen (Standard-Intent anderer Apps bzw. eigene Benachrichtigung): nur Navigation.
+        if (intent.action == Intent.ACTION_VIEW && intent.type == CallLog.Calls.CONTENT_TYPE) {
+            val missed = intent.getIntExtra(CallLog.Calls.EXTRA_CALL_TYPE_FILTER, -1) == CallLog.Calls.MISSED_TYPE
+            TLog.i(TAG, "Intent Anrufliste anzeigen (verpasst=$missed) von ${referrer?.host}")
+            if (missed) vm.offerMissed()
+            return
+        }
         val data = intent.data
         val request = DialIntentParser.parse(intent.action, data?.scheme, data?.schemeSpecificPart)
         TLog.i(TAG, "Intent ${intent.action} data=${Redact.uri(data?.toString())} von ${referrer?.host} → " +

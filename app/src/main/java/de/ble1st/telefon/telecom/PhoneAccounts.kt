@@ -64,34 +64,28 @@ object PhoneAccounts {
     }
 
     /**
-     * Auswahl für einen Anruf im Zustand SELECT_PHONE_ACCOUNT: Telecom legt die möglichen Konten
-     * (`Call.AVAILABLE_PHONE_ACCOUNTS`) und Vorschläge (`Call.EXTRA_SUGGESTED_PHONE_ACCOUNTS`) in die
-     * Extras – je nach Version in `extras` oder `intentExtras`, daher beide lesen. Fehlt beides, gilt
-     * die normale Konten-Liste.
+     * Auswahl für einen Anruf im Zustand SELECT_PHONE_ACCOUNT. Telecom legt alle wählbaren Konten
+     * als `Call.EXTRA_SUGGESTED_PHONE_ACCOUNTS` in die Extras, jedes mit Grund (`REASON_NONE` = kein
+     * Vorschlag) – je nach Version in `extras` oder `intentExtras`, daher beide lesen. Fehlt die
+     * Liste, gilt die normale Konten-Liste.
      */
     fun choicesFor(context: Context, details: Call.Details): List<Account> {
         val all = list(context)
-        val bundles = listOfNotNull(details.extras, details.intentExtras)
-        val available = bundles.firstNotNullOfOrNull { it.handles(Call.AVAILABLE_PHONE_ACCOUNTS) }
-        val suggestions = bundles.firstNotNullOfOrNull { it.suggestions() }.orEmpty()
-        val base = if (available.isNullOrEmpty()) all else available.map { h ->
-            all.firstOrNull { it.handle == h } ?: Account(h, "SIM", null, false)
+        val suggestions = listOfNotNull(details.extras, details.intentExtras).firstNotNullOfOrNull { it.suggestions() }.orEmpty()
+        val base = if (suggestions.isEmpty()) all else suggestions.map { s ->
+            (all.firstOrNull { it.handle == s.phoneAccountHandle } ?: Account(s.phoneAccountHandle, "SIM", null, false))
+                .copy(suggestion = reason(s.reason))
         }
-        TLog.i(TAG, "SIM-Auswahl: ${base.size} Konten (Telecom: ${available?.size ?: "keine Liste"}), ${suggestions.size} Vorschläge " +
-            suggestions.joinToString(prefix = "[", postfix = "]") { s -> "#${base.indexOfFirst { it.handle == s.phoneAccountHandle } + 1}=${reason(s.reason)}" })
-        return base.map { a ->
-            val s = suggestions.firstOrNull { it.phoneAccountHandle == a.handle }
-            a.copy(suggestion = s?.let { reason(it.reason) })
-        }
+        TLog.i(TAG, "SIM-Auswahl: ${base.size} Konten (Telecom-Liste: ${if (suggestions.isEmpty()) "fehlt" else suggestions.size}), " +
+            "Gründe ${base.mapIndexed { i, a -> "#${i + 1}=${a.suggestion ?: "keiner"}" }}")
+        return base
     }
-
-    private fun Bundle.handles(key: String): List<PhoneAccountHandle>? =
-        runCatching { getParcelableArrayList(key, PhoneAccountHandle::class.java) }.getOrNull()
 
     private fun Bundle.suggestions(): List<PhoneAccountSuggestion>? =
         runCatching { getParcelableArrayList(Call.EXTRA_SUGGESTED_PHONE_ACCOUNTS, PhoneAccountSuggestion::class.java) }.getOrNull()
 
-    private fun reason(r: Int): Suggestion = when (r) {
+    private fun reason(r: Int): Suggestion? = when (r) {
+        PhoneAccountSuggestion.REASON_NONE -> null
         PhoneAccountSuggestion.REASON_FREQUENT -> Suggestion.FREQUENT
         PhoneAccountSuggestion.REASON_INTRA_CARRIER -> Suggestion.INTRA_CARRIER
         else -> Suggestion.OTHER

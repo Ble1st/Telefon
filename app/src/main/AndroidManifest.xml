@@ -77,7 +77,24 @@
                 <action android:name="android.intent.action.CALL_BUTTON" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- Anrufliste anzeigen (Standard-Intent, z. B. Widgets; auch die eigene Benachrichtigung
+                 verpasster Anrufe). Löst nur Navigation aus. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.dir/calls" />
+            </intent-filter>
         </activity>
+
+        <!-- „Zurückrufen“ aus der Benachrichtigung verpasster Anrufe. Nicht exportiert und ohne
+             Filter: nur der eigene PendingIntent startet sie, kein fremder Intent wählt ohne Tippen. -->
+        <activity
+            android:name=".notify.CallBackActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <!-- Anruf-Bildschirm: nur vom eigenen InCallService gestartet, daher nicht exportiert.
              Eigene Task, nicht in den Recents, über dem Sperrbildschirm (siehe InCallActivity). -->
@@ -125,6 +142,17 @@
         <receiver
             android:name=".notify.NotificationActionReceiver"
             android:exported="false" />
+
+        <!-- Telecom meldet verpasste Anrufe an die Standard-Telefon-App (auch nach dem Neustart).
+             Exportiert, weil der Absender das System ist; der Empfänger vertraut dem Inhalt nicht und
+             liest die verpassten Anrufe selbst aus der Anrufliste. -->
+        <receiver
+            android:name=".notify.MissedCallReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" />
+            </intent-filter>
+        </receiver>
 
         <!-- Nur für den Log-Export (ZIP im Cache → Share-Sheet). -->
         <provider

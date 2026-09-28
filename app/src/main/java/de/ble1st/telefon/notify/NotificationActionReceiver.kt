@@ -3,6 +3,7 @@ package de.ble1st.telefon.notify
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import de.ble1st.telefon.calllog.CallLogRepository
 import de.ble1st.telefon.log.TLog
 import de.ble1st.telefon.telecom.CallRepository
 import de.ble1st.telefon.ui.incall.InCallActivity
@@ -15,6 +16,19 @@ import de.ble1st.telefon.ui.incall.InCallActivity
  */
 class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_MISSED_DISMISSED) {
+            // Weggewischt = gesehen, wie beim Öffnen der Anrufliste.
+            TLog.i(TAG, "Benachrichtigung verpasster Anrufe weggewischt → als gesehen markieren")
+            val pending = goAsync()
+            Thread {
+                try {
+                    CallLogRepository.markMissedRead(context)
+                } finally {
+                    pending.finish()
+                }
+            }.start()
+            return
+        }
         val id = intent.getStringExtra(InCallActivity.EXTRA_CALL_ID)
         TLog.i(TAG, "Aktion ${intent.action} für id=$id")
         if (id == null) return
@@ -29,5 +43,6 @@ class NotificationActionReceiver : BroadcastReceiver() {
         private const val TAG = "NotifAction"
         const val ACTION_DECLINE = "de.ble1st.telefon.action.DECLINE"
         const val ACTION_HANGUP = "de.ble1st.telefon.action.HANGUP"
+        const val ACTION_MISSED_DISMISSED = "de.ble1st.telefon.action.MISSED_DISMISSED"
     }
 }

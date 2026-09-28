@@ -264,14 +264,42 @@ app/src/main/java/de/ble1st/telefon/
 | 12 | `*100#` (bzw. Guthaben-Code deines Netzes), anrufen | Hinweis „Dienstcode“; Antwort des Netzes als System-Dialog | `placeCall tel:… (MMI/USSD)` |
 | 13 | `tel:`-Link im Browser | Tastatur vorbefüllt, wählt nicht selbst | wie Phase 1 |
 
-### Phase 4 – Anrufliste, Kontakte, verpasste Anrufe
+### Phase 4 – Anrufliste, Kontakte, verpasste Anrufe — 🔧 umgesetzt 2026-09-28, am Gerät noch nicht getestet
 - **Anrufliste** aus `CallLog.Calls`: Seitenweise laden, nach Nummer und Tag gruppieren, Filter (verpasst, SIM), Einträge löschen, Rückruf, SIM-Kennzeichnung, bei Anrufen über SIM die Kennzeichnung „verifiziert“.
 - **Verpasste Anrufe:** Receiver für `ACTION_SHOW_MISSED_CALLS_NOTIFICATION` (ab API 24, geht an den Standard-Dialer), dazu eine eigene Benachrichtigung mit Rückruf und SMS, `cancelMissedCallsNotification`, beim Öffnen als gelesen markieren (`IS_READ`/`NEW`).
 - **Kontakte und Favoriten:** `ContactsContract` (markiert, häufig), Kontaktdetails mit allen Nummern, `QuickContact`, Bearbeiten über den System-Editor (`ACTION_EDIT`/`ACTION_INSERT`).
 - **Anrufer-Suche** über `PhoneLookup` im Hintergrund, mit Cache, Fotos über Coil bzw. `ContactsContract`-Streams.
 - Im Private Space (Android 15) keine Daten ins Hauptprofil weiterreichen.
 
-**Testkarte:** Verpasster Anruf → unsere Benachrichtigung (nicht die von Samsung). Rückruf daraus. 1.000 und mehr Einträge scrollen flüssig. Favorit anrufen.
+**Umgesetzt 2026-09-28 (Abweichungen fett):**
+- `calllog/CallLogRepository`: seitenweise (200er-Schritte, Nachladen kurz vor Listenende), `ContentObserver` → automatisch neu laden, Löschen einzeln/Gruppe/alles, verpasste beim Anzeigen als gesehen (`NEW=0`, `IS_READ=1`) + `cancelMissedCallsNotification`. Rückruf über dieselbe SIM, falls es sie noch gibt.
+- `calllog/CallLogGrouping` (rein, getestet): aufeinanderfolgend gleiche Nummer am selben Tag, Nummernvergleich über die letzten 8 Ziffern, unterdrückte Nummern nur mit gleicher Präsentation; Tages-Abschnitte Heute/Gestern/Datum.
+- `ui/calllog`: Filter Alle/Verpasst/SIM, Typ-Symbole, Anzahl, SIM-Label (nur bei 2 SIMs), Aufklappen → Nachricht, Kontakt öffnen bzw. Zu Kontakten, Kopieren (als sensibel markiert), Verlauf, Löschen. **„Verifiziert“ nur als Geschäftskennung (`IS_BUSINESS_CALL`)** – CallLog hat keine STIR/SHAKEN-Spalte (in android.jar geprüft).
+- **Verpasste Anrufe:** `MissedCallReceiver` (exportiert, **ohne Berechtigung – vertraut dem Broadcast nicht**, liest nur die Anzahl fürs Log, der Inhalt kommt aus der eigenen Abfrage; einmal Nachfassen nach 1,5 s). `MissedCallNotifier`: Kanal stumm, einzeln mit Zurückrufen/Nachricht, mehrere als Liste; Tippen → Anrufliste „Verpasst“ über den Standard-Intent `VIEW vnd.android.cursor.dir/calls`; Wegwischen = gesehen. **Telecoms PendingIntents (`EXTRA_CALL_BACK_INTENT`) werden nicht benutzt** – nicht öffentlich und fälschbar; Zurückrufen läuft über die nicht exportierte `CallBackActivity`.
+- **Kontakte:** Liste mit Suche (Umlaut-unabhängig) und Buchstaben-Abschnitten, Details mit allen Nummern (Anrufen, SMS, Kopieren), Bearbeiten/Neu nur im System-Editor – **kein WRITE_CONTACTS**. **Favorit setzen daher auch im System-Editor.**
+- **Favoriten:** markierte Kontakte als Kacheln + **„Häufig“ aus der Anrufliste der letzten 30 Tage** (die System-Statistik `TIMES_CONTACTED` gibt es seit Android 10 nicht mehr).
+- `contacts/ContactNameCache`: `PhoneLookup` für Einträge ohne `CACHED_NAME`, Treffer und Nicht-Treffer im Speicher, geleert bei jeder Kontaktänderung. **Fotos ohne Coil** – eigener verkleinernder Loader mit LRU-Cache (`ui/common/ContactAvatar`).
+- Private Space: nur Standard-URIs des eigenen Profils, keine Enterprise-/Cross-Profile-Abfragen.
+
+**Testkarte Phase 4:**
+| # | Aktion | Erwartet | Log |
+|---|---|---|---|
+| 1 | App öffnen | Anrufliste mit Heute/Gestern/Datum, gruppiert, Typ-Symbole | `N Einträge geladen (Limit 200 …) in … ms` |
+| 2 | Ganz nach unten scrollen (bei > 200 Einträgen) | lädt nach, ruckelfrei | `Nachladen → Limit 400` |
+| 3 | Chip „Verpasst“, bei 2 SIMs Chip SIM 2 | nur passende Einträge | `Filter verpasst=true`, `Filter SIM=#2` |
+| 4 | Eintrag antippen → Verlauf | alle Anrufe der Gruppe mit Uhrzeit/Dauer | – |
+| 5 | Anruf-Symbol rechts | Rückruf, bei 2 SIMs über dieselbe SIM | `Rückruf aus der Anrufliste`, `placeCall … sim=vorgewählt` |
+| 6 | Zweitgerät ruft an, **nicht annehmen** | **unsere** Benachrichtigung „Verpasster Anruf“ (keine von Samsung) mit Zurückrufen/Nachricht | `SHOW_MISSED_CALLS_NOTIFICATION (Telecom meldet 1)`, `Benachrichtigung: 1 verpasste(r) Anruf(e)` |
+| 7 | In der Benachrichtigung „Zurückrufen“ | ruft sofort zurück, Benachrichtigung weg | `Rückruf aus Benachrichtigung`, `placeCall` |
+| 8 | Zwei verpasste von verschiedenen Nummern, Benachrichtigung antippen | Liste in der Benachrichtigung; Tippen öffnet Anrufliste mit „Verpasst“ | `Intent Anrufliste anzeigen (verpasst=true)`, `… als gesehen markiert` |
+| 9 | Verpasster Anruf, Benachrichtigung wegwischen, Handy neu starten | nach Neustart keine neue Benachrichtigung | `weggewischt → als gesehen markieren` |
+| 10 | Verpasster Anruf, Handy neu starten ohne anzusehen | Benachrichtigung erscheint nach dem Start wieder | `SHOW_MISSED_CALLS_NOTIFICATION` |
+| 11 | Eintrag löschen / „Anrufliste leeren“ | Rückfrage, dann weg (auch in der Samsung-App) | `1 Eintrag/Einträge gelöscht` |
+| 12 | Unbekannte Nummer → „Zu Kontakten“ → speichern, zurück | Eintrag zeigt sofort den Namen | `… Nummer(n) nachgeschlagen` |
+| 13 | Tab Kontakte, „jurg“ suchen | findet „Jürgen“; Antippen → Details mit allen Nummern | `N Kontakte geladen` |
+| 14 | Details → Bearbeiten → Stern setzen → zurück | Stern erscheint, Kontakt im Tab Favoriten | – |
+| 15 | Tab Favoriten | Kacheln + „Häufig“ (letzte 30 Tage), Häufig antippen ruft an | `Häufig: … Nummern` |
+| 16 | Kontakte-Berechtigung in den Einstellungen entziehen, App öffnen | Hinweis + Knopf „Einrichtung“ statt Absturz | – |
 
 ### Phase 5 – Mehrere Anrufe
 - **Anklopfen:** Annehmen und Halten bzw. Annehmen und Beenden, Ablehnen.
