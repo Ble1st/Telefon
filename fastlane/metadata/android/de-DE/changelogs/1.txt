@@ -1,0 +1,1 @@
+Erste Version (0.1): Standard-Telefon-App mit Anrufbildschirm, Wählen, Anrufliste, Kontakten, mehreren Anrufen, Sperrliste, Anruf-Filter, Ablehnen mit SMS, RTT und Kurzwahl.

@@ -70,6 +70,8 @@ android {
                 enable = true
             }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Reproduzierbar: keine Git-Revision im APK (META-INF/version-control-info.textproto).
+            vcsInfo.include = false
             // Kein stiller Rückfall auf den Debug-Key: ohne Secrets bricht checkReleaseSigning ab.
             signingConfig = if (hasReleaseSigningSecrets) signingConfigs.getByName("release") else null
         }
@@ -87,6 +89,12 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+    // F-Droid/Reproduzierbarkeit: kein verschlüsselter Abhängigkeits-Block (nur für Google Play lesbar)
+    // in APK-Signatur-Block bzw. Bundle.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     packaging {
         resources {

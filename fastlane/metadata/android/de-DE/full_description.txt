@@ -1,0 +1,20 @@
+Telefon ist eine freie Standard-Telefon-App für Android 15 und neuer. Sie ist reine Oberfläche: Die Anrufe selbst führt weiterhin das System, Notrufe werden nie behindert.
+
+<b>Funktionen</b>
+<ul>
+<li>Eingehende und laufende Anrufe mit Anklopfen, Halten, Wechseln, Konferenz und Weiterleiten (ab Android 17)</li>
+<li>Wähltastatur mit T9-Suche, SIM-Auswahl, Standard-SIM je Kontakt und Sondercodes</li>
+<li>Anrufliste, Kontakte, Favoriten und Benachrichtigung bei verpassten Anrufen</li>
+<li>Sperrliste des Systems mit Import und Export, Anruf-Filter für unterdrückte, unbekannte, gefälschte Nummern und Vorwahlen</li>
+<li>Mit SMS ablehnen, eigene Vorlagen</li>
+<li>RTT (Text in Echtzeit), Kurzwahl-Verknüpfungen, Querformat und Foldables</li>
+</ul>
+
+<b>Datenschutz und Sicherheit</b>
+<ul>
+<li>Keine Internet-Berechtigung, kein Tracking</li>
+<li>Eigene Daten (Filter-Regeln, Vorlagen) in einer mit SQLCipher verschlüsselten Datenbank, Schlüssel im Android Keystore</li>
+<li>Wähl-Links anderer Apps füllen nur die Wähltastatur – gewählt wird nie ohne Tippen</li>
+<li>Protokolle schwärzen Rufnummern und Namen</li>
+<li>Schutz vor Overlays und gefälschten Anrufernamen (Bidi- und Homoglyphen-Erkennung)</li>
+</ul>

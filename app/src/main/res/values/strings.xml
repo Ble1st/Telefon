@@ -232,6 +232,7 @@
     <string name="incall_rtt_request_body">Die Gegenseite möchte zusätzlich zum Gespräch Text austauschen.</string>
     <string name="incall_rtt_accept">Annehmen</string>
     <string name="incall_rtt_decline">Ablehnen</string>
+    <string name="incall_screen_recorded">Der Bildschirm wird gerade aufgezeichnet</string>
     <string name="incall_mute">Stumm</string>
     <string name="incall_keypad">Tastatur</string>
     <string name="incall_hold">Halten</string>

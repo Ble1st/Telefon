@@ -1,5 +1,11 @@
 package de.ble1st.telefon.ui.incall
 
+import android.view.WindowManager
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.ble1st.telefon.BuildConfig
+import java.util.function.Consumer
+import kotlinx.coroutines.flow.MutableStateFlow
 import de.ble1st.telefon.data.TelefonStore
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -39,13 +45,18 @@ class InCallActivity : ComponentActivity() {
         setTurnScreenOn(true)
         // Kein Vorschaubild mit Anrufer in der Übersicht der letzten Apps.
         setRecentsScreenshotEnabled(false)
+        if (BuildConfig.SECURE_WINDOW) {
+            // Suite-Muster: nur im Release – Anrufer und Nummer nicht in Screenshots/Aufnahmen.
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
         window.setHideOverlayWindows(true)
         window.decorView.filterTouchesWhenObscured = true
         TLog.i(TAG, "onCreate action=${intent?.action}")
         if (savedInstanceState == null) handleAction(intent)
         setContent {
             TelefonTheme {
-                InCallScreen(onFinished = {
+                val recorded by screenRecorded.collectAsStateWithLifecycle()
+                InCallScreen(screenRecorded = recorded, onFinished = {
                     TLog.i(TAG, "Keine Anrufe mehr – beende Anruf-Bildschirm")
                     finishAndRemoveTask()
                 })
@@ -58,6 +69,27 @@ class InCallActivity : ComponentActivity() {
         super.onNewIntent(intent)
         TLog.i(TAG, "onNewIntent action=${intent.action}")
         handleAction(intent)
+    }
+
+    /** Android 15: meldet, ob dieses Fenster gerade aufgezeichnet wird (Hinweis im Anrufbildschirm). */
+    private val screenRecorded = MutableStateFlow(false)
+    private val recordingCallback = Consumer<Int> { state ->
+        val visible = state == WindowManager.SCREEN_RECORDING_STATE_VISIBLE
+        if (screenRecorded.value != visible) TLog.w(TAG, "Bildschirmaufnahme: ${if (visible) "läuft – Hinweis an" else "beendet"}")
+        screenRecorded.value = visible
+    }
+
+    override fun onStart() {
+        super.onStart()
+        runCatching {
+            val initial = windowManager.addScreenRecordingCallback(mainExecutor, recordingCallback)
+            recordingCallback.accept(initial)
+        }.onFailure { TLog.w(TAG, "Aufnahme-Erkennung nicht verfügbar", it) }
+    }
+
+    override fun onStop() {
+        runCatching { windowManager.removeScreenRecordingCallback(recordingCallback) }
+        super.onStop()
     }
 
     override fun onDestroy() {

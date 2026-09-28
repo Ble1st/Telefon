@@ -28,6 +28,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+    <!-- Phase 8: Hinweis im Anrufbildschirm, wenn er gerade aufgezeichnet wird (Android 15). -->
+    <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
 
     <!-- intentMatchingFlags: Android 16 „Safer Intents“ – explizite Intents müssen zum Filter der
          Zielkomponente passen, Intents ohne Action treffen keinen Filter. Unter Android 15 wird das
@@ -160,11 +162,13 @@
             android:exported="false" />
 
         <!-- Telecom meldet verpasste Anrufe an die Standard-Telefon-App (auch nach dem Neustart).
-             Exportiert, weil der Absender das System ist; der Empfänger vertraut dem Inhalt nicht und
-             liest die verpassten Anrufe selbst aus der Anrufliste. -->
+             Exportiert, weil der Absender das System ist. Phase 8: Absender muss MODIFY_PHONE_STATE
+             halten (signature|privileged) – Telecom läuft als System-UID und hat sie, andere Apps
+             nicht. Der Empfänger vertraut dem Inhalt trotzdem nicht und liest die Anrufliste selbst. -->
         <receiver
             android:name=".notify.MissedCallReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="android.permission.MODIFY_PHONE_STATE">
             <intent-filter>
                 <action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" />
             </intent-filter>

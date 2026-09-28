@@ -140,7 +140,7 @@ private val AnswerGreen = Color(0xFF1E8E4E)
 private const val PHOTO_PX = 336
 
 @Composable
-fun InCallScreen(onFinished: () -> Unit) {
+fun InCallScreen(screenRecorded: Boolean, onFinished: () -> Unit) {
     val calls by CallRepository.calls.collectAsStateWithLifecycle()
     val ended by CallRepository.ended.collectAsStateWithLifecycle()
     val finished = calls.isEmpty() && ended == null
@@ -154,10 +154,29 @@ fun InCallScreen(onFinished: () -> Unit) {
         ?: topLevel.firstOrNull { it.state == CallState.ACTIVE }
         ?: topLevel.firstOrNull { it.state == CallState.DIALING || it.state == CallState.CONNECTING }
         ?: topLevel.firstOrNull()
-    when {
-        primary != null -> CallContent(primary, others = topLevel - primary, all = calls)
-        // Letzter Anruf ist weg: Grund („Besetzt“, „Beendet“) noch kurz zeigen.
-        ended != null -> CallContent(ended!!.copy(state = CallState.DISCONNECTED), others = emptyList(), all = emptyList())
+    Box(Modifier.fillMaxSize()) {
+        when {
+            primary != null -> CallContent(primary, others = topLevel - primary, all = calls)
+            // Letzter Anruf ist weg: Grund („Besetzt“, „Beendet“) noch kurz zeigen.
+            ended != null -> CallContent(ended!!.copy(state = CallState.DISCONNECTED), others = emptyList(), all = emptyList())
+        }
+        if (screenRecorded) RecordingBanner(Modifier.align(Alignment.TopCenter))
+    }
+}
+
+/** Hinweis: Eine App zeichnet den Bildschirm auf (im Release ist das Fenster per FLAG_SECURE schwarz). */
+@Composable
+private fun RecordingBanner(modifier: Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = modifier.safeDrawingPadding().padding(8.dp).semantics { liveRegion = LiveRegionMode.Assertive },
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Warning, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("  " + stringResource(R.string.incall_screen_recorded), style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

@@ -402,13 +402,33 @@ app/src/main/java/de/ble1st/telefon/
 | 10 | RTT (nur mit Netz/Gegenstelle mit RTT, z. B. zweites Gerät mit RTT an): im Gespräch „RTT (Text) starten“, Text senden | Verlauf erscheint, Gegenseite sieht den Text | `Befehl sendRttRequest`, `Rtt: id=… RTT aktiv`, `… Zeichen gesendet` |
 | 11 | Bluetooth-Headset/Auto verbinden, Gespräch | Audio-Auswahl zeigt den Gerätenamen, Umschalten geht | `Audio-Ausgang gewechselt → …` |
 
-### Phase 8 – Härtung und Audit
+### Phase 8 – Härtung und Audit — 🔧 umgesetzt 2026-09-28, am Gerät noch nicht getestet
 - Alle exportierten Komponenten prüfen: jede mit Bind- bzw. Broadcast-Permission oder ohne Export.
 - PendingIntents, Intent-Parser und der Sanitizer bekommen Fuzz- bzw. Eigenschaftstests.
 - `setRecentsScreenshotEnabled(false)` für den Anruf-Bildschirm, Erkennung von Bildschirmaufnahmen (API 35) → Hinweis. `FLAG_SECURE` nach Suite-Muster.
 - StrictMode im Debug (`detectUnsafeIntentLaunch`), Lint ohne Warnungen, R8-Regeln prüfen, das Release-APK auf Permissions prüfen.
 - Robustheit: Prozess-Kill während eines Anrufs (Telecom bindet neu → Zustand muss vollständig aus `getCalls()` wiederhergestellt werden), ANR-freie Callbacks, Speicherlecks (keine Activity-Referenz im Service).
 - Build: reproduzierbar, F-Droid-Metadaten, Abhängigkeiten minimal und festgepinnt, LICENSE GPL-3.0 (mit SIP später AGPL-3.0; die App bleibt privat).
+
+**Umgesetzt 2026-09-28 (Abweichungen fett):**
+- **Exportierte Komponenten** (geprüft im Release-Manifest): MainActivity (Launcher/Wähl-Intents, füllt nur vor), InCallService (`BIND_INCALL_SERVICE`), ScreeningService (`BIND_SCREENING_SERVICE`), **MissedCallReceiver jetzt mit `android:permission="MODIFY_PHONE_STATE"`** (Telecom läuft als System-UID und hält sie, andere Apps nicht), `ProfileInstallReceiver` von AndroidX (`DUMP`, nur Shell). Alles andere ist nicht exportiert.
+- **PendingIntents:** alle `FLAG_IMMUTABLE` und explizit. Laut SDK (`Intent.isMismatchingFilter`) sind Intents aus derselben App und vom System von der Filterprüfung aus „Safer Intents“ ausgenommen – eigene PendingIntents und Shortcuts sind also sicher.
+- **Fuzz-/Eigenschaftstests** (`PropertyFuzzTest`, 8 Eigenschaften mit festen Seeds, bis zu 3000 Eingaben je Eigenschaft mit Bidi-, Steuer- und Surrogat-Zeichen): Sanitizer (nichts Unsichtbares, Längengrenze, idempotent), Nummern (nur wählbare Zeichen), `Redact.number` (höchstens 6 Ziffern sichtbar), `Redact.freeText` (eingebettete Nummern verschwinden), DialIntentParser (nur bekannte Actions/Schemata), Sperrlisten-Import (begrenzt, eindeutig, Rundreise), Filter (Notruf-Kontext und Kontakte immer durchlassen), Sondercodes/T9 (keine Ausnahmen).
+- **Anrufbildschirm:** `FLAG_SECURE` nach Suite-Muster (nur Release), `setRecentsScreenshotEnabled(false)` seit Phase 2. **Neu: Erkennung von Bildschirmaufnahmen** (`addScreenRecordingCallback`, Berechtigung `DETECT_SCREEN_RECORDING`) → roter Hinweis oben.
+- StrictMode (Debug) seit Phase 0. **Lint: nur die 2 AGP/Gradle-Versionshinweise** – bleiben bewusst im Gleichschritt mit der Suite. R8 geprüft: Room (`TelefonDatabase_Impl`) und SQLCipher bleiben erhalten, Release-APK ohne INTERNET.
+- **Robustheit:** Nach einem Prozess-Kill bindet Telecom neu und meldet jeden Anruf per `onCallAdded` – `CallRepository` baut daraus den Zustand komplett neu auf (inkl. RTT). Der Service wird im Singleton nur schwach gehalten, alle Callbacks sind leicht (Datenbank, Kontakte, Anrufliste auf IO). Kein Code-Änderungsbedarf gefunden, deshalb nur als Test auf der Karte.
+- **Build:** zwei saubere Release-Builds (Probe-Schlüssel, nicht im Repo) waren **bitgleich** (`vcsInfo` aus, `dependenciesInfo` aus). Versionen fest gepinnt (Version Catalog, BOM, material3-Alpha), Gradle-Wrapper mit SHA-256. F-Droid-Metadaten unter `fastlane/metadata/android/{de-DE,en-US}`. LICENSE GPL-3.0 seit Phase 0.
+
+**Testkarte Phase 8:**
+| # | Aktion | Erwartet | Log |
+|---|---|---|---|
+| 1 | Verpassten Anruf erzeugen (wegen der neuen Receiver-Berechtigung) | eigene Benachrichtigung „Verpasster Anruf“ erscheint wie bisher | `MissedCall…` Zeilen wie in Phase 4 |
+| 2 | Falls 1 ausbleibt: Log exportieren und mir schicken – dann nehme ich die Berechtigung wieder heraus | — | — |
+| 3 | Im Gespräch Bildschirmaufnahme starten (Schnelleinstellungen) | roter Hinweis „Der Bildschirm wird gerade aufgezeichnet“; im Release ist die Aufnahme schwarz | `Bildschirmaufnahme: läuft – Hinweis an` |
+| 4 | Release-Build: Screenshot im Anruf, Übersicht der letzten Apps | Screenshot blockiert, keine Vorschau | — |
+| 5 | Im Gespräch: Einstellungen → Protokoll → Absturz-Tests → Kotlin-Absturz | App stirbt, Anruf läuft weiter; Anrufbildschirm kommt mit dem laufenden Anruf zurück (evtl. über die Benachrichtigung) | `UNCAUGHT EXCEPTION`, danach neuer Prozess mit `onBind`, `Anruf hinzugefügt: … ACTIVE` |
+| 6 | Eingehender Anruf, während die App im Hintergrund lange nicht lief | klingelt normal, kein ANR | `onCallAdded`, `Klingel-Entscheidung` |
+| 7 | `adb shell am start -a android.intent.action.CALL -d tel:0900123` (fremder Anruf-Intent) | Telefon wählt NICHT; höchstens das System fragt | kein `placeCall` von uns |
 
 ### Später (nicht in diesem Plan)
 - **SIP/VoIP** mit Linphone für Asterisk und Co. (eigenes Konzept: Core-Telecom Self-Managed, TLS/SRTP/ZRTP, UnifiedPush, Build-Variante).

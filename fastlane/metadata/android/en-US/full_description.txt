@@ -1,0 +1,5 @@
+Telefon is a free default phone app for Android 15 and newer. It is a pure user interface: the system still carries the calls, and emergency calls are never hindered.
+
+The app has no internet permission and no tracking. Its own data (screening rules, reply templates) lives in a SQLCipher-encrypted database whose key is kept in the Android Keystore. Dial links from other apps only prefill the dialpad and never place a call without a tap. Logs redact phone numbers and names.
+
+The user interface is in German.
