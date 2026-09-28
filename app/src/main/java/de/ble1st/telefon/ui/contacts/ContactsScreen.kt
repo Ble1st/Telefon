@@ -1,5 +1,6 @@
 package de.ble1st.telefon.ui.contacts
 
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -59,6 +60,11 @@ fun ContactsScreen(
 ) {
     val context = LocalContext.current
     val state by vm.state.collectAsStateWithLifecycle()
+    // Nach der Einrichtung (Berechtigung per Rolle) ohne Neustart nachladen.
+    LifecycleResumeEffect(Unit) {
+        vm.recheckPermission()
+        onPauseOrDispose { }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = remember(state.contacts, query) {
         val q = fold(query.trim())
@@ -75,7 +81,7 @@ fun ContactsScreen(
             )
         },
         floatingActionButton = {
-            LargeFloatingActionButton(onClick = { ExternalActions.newContact(context) }) {
+            FloatingActionButton(onClick = { ExternalActions.newContact(context) }) {
                 Icon(Icons.Filled.PersonAdd, contentDescription = stringResource(R.string.contacts_new), modifier = Modifier.size(36.dp))
             }
         },

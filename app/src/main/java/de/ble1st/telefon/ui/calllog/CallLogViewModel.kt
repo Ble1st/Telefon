@@ -1,5 +1,7 @@
 package de.ble1st.telefon.ui.calllog
 
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.withContext
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -50,9 +52,24 @@ class CallLogViewModel(app: Application) : AndroidViewModel(app) {
     private val _accounts = MutableStateFlow<List<PhoneAccounts.Account>>(emptyList())
     val accounts: StateFlow<List<PhoneAccounts.Account>> = _accounts.asStateFlow()
 
+    /**
+     * Berechtigungsstand. Ohne READ_CALL_LOG scheitert die Anmeldung des ContentObservers, und eine
+     * später erteilte Berechtigung (z. B. per Rolle in der Einrichtung) meldet keine Änderung –
+     * deshalb bei jedem onResume prüfen und bei Wechsel Observer und Daten neu holen.
+     */
+    private val permission = MutableStateFlow(CallLogRepository.canRead(app) to PhoneAccounts.canRead(app))
+
+    fun recheckPermission() {
+        val now = CallLogRepository.canRead(getApplication()) to PhoneAccounts.canRead(getApplication())
+        if (now != permission.value) {
+            TLog.i(TAG, "Berechtigung geändert: Anrufliste=${now.first} Telefonstatus=${now.second} → neu laden")
+            permission.value = now
+        }
+    }
+
     init {
-        viewModelScope.launch(Dispatchers.IO) { _accounts.value = PhoneAccounts.list(app) }
-        combine(CallLogRepository.changes(app), _filter, limit) { _, f, l -> f to l }
+        permission.onEach { _accounts.value = withContext(Dispatchers.IO) { PhoneAccounts.list(app) } }.launchIn(viewModelScope)
+        combine(permission.flatMapLatest { CallLogRepository.changes(app) }, _filter, limit) { _, f, l -> f to l }
             .mapLatest { (f, l) ->
                 val entries = CallLogRepository.load(app, l, if (f.missedOnly) CallType.MISSED else null)
                 val filtered = f.account?.let { a -> entries.filter { it.accountId == a.handle.id && it.accountComponent == a.handle.componentName.flattenToString() } } ?: entries

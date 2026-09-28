@@ -14,6 +14,7 @@ import de.ble1st.telefon.log.TLog
 import de.ble1st.telefon.telecom.CallDirection
 import de.ble1st.telefon.telecom.CallState
 import de.ble1st.telefon.telecom.CallUi
+import de.ble1st.telefon.telecom.NumberPresentation
 import de.ble1st.telefon.ui.incall.InCallActivity
 
 /**
@@ -132,6 +133,9 @@ class CallNotifier(private val context: Context) {
                 call.isVoicemail -> context.getString(R.string.incall_voicemail)
                 call.name != null -> call.name
                 call.number.isNotEmpty() -> call.number
+                call.presentation == NumberPresentation.RESTRICTED -> context.getString(R.string.incall_presentation_restricted)
+                call.presentation == NumberPresentation.PAYPHONE -> context.getString(R.string.incall_presentation_payphone)
+                call.presentation == NumberPresentation.UNAVAILABLE -> context.getString(R.string.incall_presentation_unavailable)
                 else -> context.getString(R.string.incall_unknown_caller)
             },
         )

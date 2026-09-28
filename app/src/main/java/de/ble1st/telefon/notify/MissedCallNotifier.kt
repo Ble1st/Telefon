@@ -83,7 +83,15 @@ class MissedCallNotifier(private val context: Context) {
         manager.cancel(NOTIFICATION_ID)
     }
 
-    private fun displayName(e: CallLogEntry): String = e.name ?: e.number.ifEmpty { context.getString(R.string.incall_unknown_caller) }
+    /** Wie die Anrufliste (callLogTitle), damit Benachrichtigung und Liste denselben Text zeigen. */
+    private fun displayName(e: CallLogEntry): String = when {
+        e.name != null -> e.name
+        e.number.isNotEmpty() -> e.number
+        e.presentation == CallLog.Calls.PRESENTATION_RESTRICTED -> context.getString(R.string.incall_presentation_restricted)
+        e.presentation == CallLog.Calls.PRESENTATION_PAYPHONE -> context.getString(R.string.incall_presentation_payphone)
+        e.presentation == CallLog.Calls.PRESENTATION_UNAVAILABLE -> context.getString(R.string.incall_presentation_unavailable)
+        else -> context.getString(R.string.incall_unknown_caller)
+    }
 
     /** Öffnet die Anrufliste mit Filter „Verpasst“ – Standard-Intent, den MainActivity ohnehin kennt. */
     private fun openCallLog(): PendingIntent {

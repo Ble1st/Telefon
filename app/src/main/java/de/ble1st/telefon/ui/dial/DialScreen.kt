@@ -44,7 +44,11 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -110,13 +114,14 @@ private val DTMF_TONES = mapOf(
 private val EmergencyRed = Color(0xFFC62828)
 
 /**
- * Wähltastatur. Ein vorbefüllter Wähl-Intent ([prefill]) wählt nie selbst – angerufen wird erst
+ * Wähltastatur als Menü von unten (ModalBottomSheet) über dem aktuellen Tab – keine eigene Seite.
+ * Ein vorbefüllter Wähl-Intent ([prefill]) wählt nie selbst – angerufen wird erst
  * nach Tippen auf den Anruf-Knopf. Notrufnummern werden erkannt und nur **gekennzeichnet**, nie
  * behindert (keine SIM-Vorauswahl, keine Sondercode-Auswertung).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DialScreen(prefill: PendingDial?, onBack: () -> Unit) {
+fun DialSheet(prefill: PendingDial?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
     // Neu vorbefüllen, sobald ein neuer Wähl-Intent kommt (seq), sonst Eingabe behalten.
@@ -167,39 +172,33 @@ fun DialScreen(prefill: PendingDial?, onBack: () -> Unit) {
             OutgoingCalls.Result.NoPermission -> R.string.dial_no_permission
             is OutgoingCalls.Result.Failed -> R.string.dial_failed
         }
-        if (message != null) Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        if (message != null) Toast.makeText(context, message, Toast.LENGTH_LONG).show() else onDismiss()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.nav_dialpad)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
-                },
-                actions = {
-                    IconButton(onClick = {
-                        val pasted = pasteNumber(context)
-                        if (pasted.isNullOrEmpty()) {
-                            Toast.makeText(context, R.string.dial_paste_empty, Toast.LENGTH_SHORT).show()
-                        } else {
-                            TLog.i(TAG, "Nummer eingefügt (${pasted.length} Zeichen, bereinigt)")
-                            number = pasted
-                        }
-                    }) { Icon(Icons.Filled.ContentPaste, contentDescription = stringResource(R.string.dial_paste)) }
-                },
-            )
-        },
-    ) { padding ->
+    // Nur ganz offen oder zu – halb offen wären die unteren Tastenreihen verdeckt.
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
-            Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                IconButton(onClick = {
+                    val pasted = pasteNumber(context)
+                    if (pasted.isNullOrEmpty()) {
+                        Toast.makeText(context, R.string.dial_paste_empty, Toast.LENGTH_SHORT).show()
+                    } else {
+                        TLog.i(TAG, "Nummer eingefügt (${pasted.length} Zeichen, bereinigt)")
+                        number = pasted
+                    }
+                }) { Icon(Icons.Filled.ContentPaste, contentDescription = stringResource(R.string.dial_paste)) }
+            }
             NumberDisplay(number, voicemailRequested, emergency)
             if (accounts.size > 1 && !emergency) {
                 SimChooser(accounts, accountIndex) { accountIndex = it }
             }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            // Treffer (Kontakte/Anrufliste) begrenzt, damit die Tastatur im Menü ganz sichtbar bleibt.
+            LazyColumn(Modifier.heightIn(max = 168.dp).fillMaxWidth()) {
                 items(hits, key = { "${it.entry.name}|${it.entry.number}" }) { hit ->
                     SearchHit(hit) { number = hit.entry.number }
                 }
@@ -339,7 +338,7 @@ private fun Keypad(onKey: (Char) -> Unit, onLongKey: (Key) -> Unit) {
                 Box(
                     Modifier
                         .padding(4.dp)
-                        .size(width = 96.dp, height = 64.dp)
+                        .size(width = 88.dp, height = 56.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .combinedClickable(onClick = { onKey(key.digit) }, onLongClick = { onLongKey(key) })
@@ -367,13 +366,13 @@ private fun Keypad(onKey: (Char) -> Unit, onLongKey: (Key) -> Unit) {
 @Composable
 private fun CallButton(emergency: Boolean, onClick: () -> Unit) {
     val label = stringResource(if (emergency) R.string.dial_call_emergency else R.string.dial_call)
-    LargeFloatingActionButton(
+    FloatingActionButton(
         onClick = onClick,
         containerColor = if (emergency) EmergencyRed else MaterialTheme.colorScheme.primary,
         contentColor = if (emergency) Color.White else MaterialTheme.colorScheme.onPrimary,
         shape = CircleShape,
-        modifier = Modifier.semantics { contentDescription = label },
-    ) { Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(36.dp)) }
+        modifier = Modifier.size(64.dp).semantics { contentDescription = label },
+    ) { Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(28.dp)) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

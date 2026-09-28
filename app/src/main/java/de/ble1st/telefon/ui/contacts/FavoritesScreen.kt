@@ -1,5 +1,6 @@
 package de.ble1st.telefon.ui.contacts
 
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -59,6 +60,11 @@ fun FavoritesScreen(
 ) {
     val context = LocalContext.current
     val state by vm.state.collectAsStateWithLifecycle()
+    // Nach der Einrichtung (Berechtigung per Rolle) ohne Neustart nachladen.
+    LifecycleResumeEffect(Unit) {
+        vm.recheckPermission()
+        onPauseOrDispose { }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -69,7 +75,7 @@ fun FavoritesScreen(
             )
         },
         floatingActionButton = {
-            LargeFloatingActionButton(onClick = onOpenDialpad) {
+            FloatingActionButton(onClick = onOpenDialpad) {
                 Icon(Icons.Filled.Dialpad, contentDescription = stringResource(R.string.nav_dialpad), modifier = Modifier.size(36.dp))
             }
         },

@@ -58,7 +58,7 @@ import de.ble1st.telefon.R
 import de.ble1st.telefon.telecom.DialerRoles
 import de.ble1st.telefon.log.TLog
 import de.ble1st.telefon.ui.logs.LogsScreen
-import de.ble1st.telefon.ui.dial.DialScreen
+import de.ble1st.telefon.ui.dial.DialSheet
 import de.ble1st.telefon.ui.calllog.CallLogScreen
 import de.ble1st.telefon.ui.contacts.ContactDetailScreen
 import de.ble1st.telefon.ui.contacts.ContactsScreen
@@ -77,7 +77,6 @@ private object Routes {
     const val FAVORITES = "favorites"
     const val CALLLOG = "calllog"
     const val CONTACTS = "contacts"
-    const val DIALPAD = "dialpad"
     const val SETTINGS = "settings"
     const val LOGS = "logs"
     const val SETUP = "setup"
@@ -113,9 +112,11 @@ fun TelefonNavHost(vm: MainViewModel, nav: NavHostController = rememberNavContro
     val dialRequest by vm.dialRequest.collectAsStateWithLifecycle()
     val missedRequest by vm.missedRequest.collectAsStateWithLifecycle()
 
-    // Wähl-Intent einer anderen App → Wähltastatur (nur vorbefüllen, nie selbst wählen).
+    // Wähltastatur als Menü von unten über dem aktuellen Tab. Ein Wähl-Intent einer anderen App
+    // öffnet es vorbefüllt (nur vorbefüllen, nie selbst wählen).
+    var dialOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(dialRequest) {
-        if (dialRequest != null && currentRoute != Routes.DIALPAD) nav.navigate(Routes.DIALPAD) { launchSingleTop = true }
+        if (dialRequest != null) dialOpen = true
     }
     // „Verpasste Anrufe“ (Benachrichtigung/ACTION_VIEW) → Anrufliste; den Filter setzt der Bildschirm.
     LaunchedEffect(missedRequest) {
@@ -137,7 +138,10 @@ fun TelefonNavHost(vm: MainViewModel, nav: NavHostController = rememberNavContro
     }
 
     val openSettings = { nav.navigate(Routes.SETTINGS) }
-    val openDialpad = { nav.navigate(Routes.DIALPAD) }
+    val openDialpad = {
+        TLog.d("Nav", "Wähltastatur (Menü) öffnen")
+        dialOpen = true
+    }
     val openSetup = { nav.navigate(Routes.SETUP) }
     val openContact = { id: Long -> nav.navigate(Routes.contact(id)) }
 
@@ -186,12 +190,6 @@ fun TelefonNavHost(vm: MainViewModel, nav: NavHostController = rememberNavContro
             }
             composable(Routes.CONTACT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 ContactDetailScreen(contactId = entry.arguments?.getLong("id") ?: -1L, onBack = { nav.popBackStack() })
-            }
-            composable(Routes.DIALPAD) {
-                DialScreen(prefill = dialRequest, onBack = {
-                    vm.dialRequest.value = null
-                    nav.popBackStack()
-                })
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(
@@ -252,6 +250,12 @@ fun TelefonNavHost(vm: MainViewModel, nav: NavHostController = rememberNavContro
             // Das Banner hat die Statusleiste schon eingerückt – darunter nicht noch einmal.
             Box(Modifier.weight(1f).then(if (inCall) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) { host() }
         }
+    }
+    if (dialOpen) {
+        DialSheet(prefill = dialRequest, onDismiss = {
+            dialOpen = false
+            vm.dialRequest.value = null
+        })
     }
 }
 

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nur im Debug-Build: Anruf-Simulator für Tests ohne SIM. Er erzeugt ausschließlich EINGEHENDE
+     Test-Anrufe über ein eigenes Anrufkonto (kein SIM-Konto, keine Notruf-Fähigkeit). Ausgehende
+     Anrufe über dieses Konto werden sofort abgelehnt – es wird nie ins Netz gewählt. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <service
+            android:name=".debug.SimConnectionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.ConnectionService" />
+            </intent-filter>
+        </service>
+
+        <!-- Steuerung per adb (am broadcast). DUMP hält nur die Shell/das System, keine App. -->
+        <receiver
+            android:name=".debug.SimCallReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="de.ble1st.telefon.debug.SIM_INCOMING" />
+                <action android:name="de.ble1st.telefon.debug.SIM_HANGUP" />
+                <action android:name="de.ble1st.telefon.debug.SIM_REGISTER" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

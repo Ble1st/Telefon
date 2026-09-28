@@ -1,5 +1,8 @@
 package de.ble1st.telefon.ui.contacts
 
+import kotlinx.coroutines.flow.flatMapLatest
+import de.ble1st.telefon.log.TLog
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 
 /** Kontakte + Favoriten + Häufig; lädt bei jeder Änderung der Kontakte oder der Anrufliste neu. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ContactsViewModel(app: Application) : AndroidViewModel(app) {
     data class State(
         val contacts: List<ContactsRepository.Contact> = emptyList(),
@@ -30,8 +34,19 @@ class ContactsViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /** Wie in CallLogViewModel: Berechtigungswechsel meldet kein Observer – bei onResume prüfen. */
+    private val permission = MutableStateFlow(ContactLookup.canRead(app) to CallLogRepository.canRead(app))
+
+    fun recheckPermission() {
+        val now = ContactLookup.canRead(getApplication()) to CallLogRepository.canRead(getApplication())
+        if (now != permission.value) {
+            TLog.i("ContactsVM", "Berechtigung geändert: Kontakte=${now.first} Anrufliste=${now.second} → neu laden")
+            permission.value = now
+        }
+    }
+
     init {
-        combine(ContactsRepository.changes(app), CallLogRepository.changes(app)) { _, _ -> }
+        permission.flatMapLatest { combine(ContactsRepository.changes(app), CallLogRepository.changes(app)) { _, _ -> } }
             .map {
                 State(
                     contacts = ContactsRepository.list(app),

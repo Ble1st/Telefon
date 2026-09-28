@@ -53,7 +53,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -129,6 +129,7 @@ fun CallLogScreen(
     }
     // Angesehen = gelesen: verpasste Anrufe markieren und die Benachrichtigung entfernen.
     LifecycleResumeEffect(Unit) {
+        vm.recheckPermission()
         vm.markMissedSeen()
         onPauseOrDispose { }
     }
@@ -152,7 +153,7 @@ fun CallLogScreen(
             )
         },
         floatingActionButton = {
-            LargeFloatingActionButton(onClick = onOpenDialpad) {
+            FloatingActionButton(onClick = onOpenDialpad) {
                 Icon(Icons.Filled.Dialpad, contentDescription = stringResource(R.string.nav_dialpad), modifier = Modifier.size(36.dp))
             }
         },

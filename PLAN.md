@@ -93,6 +93,11 @@ app/src/main/java/de/ble1st/telefon/
 - Hier geht **Kabel-adb** (anders als bei Silberling). logcat ist also zusätzlich verfügbar. Trotzdem muss jede Phase allein über die App-Logs auswertbar sein.
 - Ein zweites Telefon ist nötig. Für manche Phasen braucht es zwei SIMs oder einen zweiten Anrufer (Anklopfen, Konferenz).
 - **Sicherheitsnetz:** Die Samsung-Telefon-App bleibt installiert. Zurück geht es über Einstellungen → Apps → Standard-Apps → Telefon-App. Stürzt unser InCallService ab, übernimmt Telecom automatisch.
+- **Anruf-Simulator (nur Debug-Build, `app/src/debug/`).** Ein eigener verwalteter ConnectionService mit dem Konto „Telefon-Simulator“ (nur eingehend; ausgehende Anrufe darüber scheitern, Notrufnummern lehnt er ab). So lassen sich Klingeln, Screening, Sperrliste, verpasste Anrufe, Annehmen/Halten/Auflegen ohne echten Anruf testen:
+  - einmalig: `adb shell am broadcast -a de.ble1st.telefon.debug.SIM_REGISTER -n de.ble1st.telefon/.debug.SimCallReceiver`, dann `adb shell telecom set-phone-account-enabled de.ble1st.telefon/de.ble1st.telefon.debug.SimConnectionService sim 0`
+  - Anruf: `adb shell am broadcast -a de.ble1st.telefon.debug.SIM_INCOMING -n de.ble1st.telefon/.debug.SimCallReceiver --es number +4930123456 --es name "Max Test"` (optional `--ez hidden true`, `--es verstat failed|passed`)
+  - Gegenseite legt auf: `… -a de.ble1st.telefon.debug.SIM_HANGUP …` (klingelnd → verpasst, sonst beendet)
+  - Receiver ist mit `android.permission.DUMP` geschützt, also nur per adb auslösbar. „Mit Nachricht ablehnen“ **nicht** damit testen: Telecom verschickt die SMS über die SIM, egal von welchem Konto der Anruf kam.
 - **Notruf nie echt testen.** Nur die Erkennung prüfen: `112` eintippen → Hinweis in der Oberfläche plus Log, **nicht** wählen. Wählen mit einer Notrufnummer nur mit ausdrücklichem Testmodus des Netzes, sonst gar nicht.
 
 ---
@@ -428,7 +433,21 @@ app/src/main/java/de/ble1st/telefon/
 | 4 | Release-Build: Screenshot im Anruf, Übersicht der letzten Apps | Screenshot blockiert, keine Vorschau | — |
 | 5 | Im Gespräch: Einstellungen → Protokoll → Absturz-Tests → Kotlin-Absturz | App stirbt, Anruf läuft weiter; Anrufbildschirm kommt mit dem laufenden Anruf zurück (evtl. über die Benachrichtigung) | `UNCAUGHT EXCEPTION`, danach neuer Prozess mit `onBind`, `Anruf hinzugefügt: … ACTIVE` |
 | 6 | Eingehender Anruf, während die App im Hintergrund lange nicht lief | klingelt normal, kein ANR | `onCallAdded`, `Klingel-Entscheidung` |
-| 7 | `adb shell am start -a android.intent.action.CALL -d tel:0900123` (fremder Anruf-Intent) | Telefon wählt NICHT; höchstens das System fragt | kein `placeCall` von uns |
+| 7 | `adb shell am start -a android.intent.action.DIAL -d tel:030123456` (fremder Wähl-Intent) | Wählfeld öffnet sich von unten mit der Nummer, es wird **nicht** gewählt | `Intent android.intent.action.DIAL … → Wählen(0••••••56, mailbox=false)`, kein `placeCall` |
+
+> **Nie** `am start -a android.intent.action.CALL` testen: Die Shell hat CALL_PHONE, das System wählt dann wirklich.
+
+### Gerätetest 2026-09-28 (Samsung A15, ohne SIM, nur simulierte Anrufe)
+- ✅ Rollen-Dialoge, Berechtigungen per Rolle, DB (SQLCipher) öffnet, SMS-Vorlagen angelegt.
+- ✅ Anrufliste lädt nach der Einrichtung (Fix: Berechtigung wird bei jedem Resume neu geprüft, der ContentObserver neu angemeldet – vorher blieb „Berechtigung fehlt“ stehen).
+- ✅ Wählfeld als Bottom-Sheet von unten (keine eigene Seite mehr), kleinerer Wähl-Knopf.
+- ✅ Simuliert: Klingeln mit CallStyle-Benachrichtigung, Annehmen, Halten/Fortsetzen, Auflegen, Ablehnen aus der Benachrichtigung (CallType 5).
+- ✅ Verpasster Anruf: Telecom schickt `SHOW_MISSED_CALLS_NOTIFICATION` an den mit MODIFY_PHONE_STATE geschützten Receiver, eigene Benachrichtigung erscheint.
+- ✅ Sperrliste: Nummer gesperrt → Telecom weist ab, bevor es klingelt; entsperrt → klingelt wieder.
+- ✅ Filter: unterdrückt → REJECT, gefälscht (verstat failed) → SILENCE (klingelt stumm); Regeln danach wieder auf „Aus“.
+- ✅ Unterdrückte Nummer heißt jetzt auch in Anruf- und Verpasst-Benachrichtigung „Unterdrückte Nummer“ (vorher „Unbekannt“).
+- ✅ Fremder DIAL-Intent füllt das Wählfeld vor, wählt nicht.
+- offen: alles mit echtem Netz (ausgehend, DTMF, Konferenz, RTT, Mailbox, Mit-Nachricht-ablehnen).
 
 ### Später (nicht in diesem Plan)
 - **SIP/VoIP** mit Linphone für Asterisk und Co. (eigenes Konzept: Core-Telecom Self-Managed, TLS/SRTP/ZRTP, UnifiedPush, Build-Variante).
