@@ -279,6 +279,8 @@ object CallRepository {
         runCatching { s.setMuted(muted) }.onFailure { TLog.e(TAG, "setMuted fehlgeschlagen", it) }
     }
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun requestEndpoint(endpoint: CallEndpoint) {
         checkMain()
         val s = service?.get()

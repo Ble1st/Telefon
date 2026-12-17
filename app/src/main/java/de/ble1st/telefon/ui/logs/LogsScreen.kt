@@ -67,6 +67,8 @@ import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+// Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+@Suppress("TooGenericExceptionCaught")
 fun LogsScreen(onBack: () -> Unit, vm: LogsViewModel = viewModel()) {
     val context = LocalContext.current
     val resources = LocalResources.current

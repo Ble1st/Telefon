@@ -277,6 +277,8 @@ private fun CallControls(
 }
 
 @Composable
+// Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+@Suppress("TooGenericExceptionCaught")
 private fun Avatar(call: CallUi, size: Dp = 112.dp) {
     val context = LocalContext.current
     // Kontaktfoto (API 34, nur mit READ_CONTACTS) auf IO dekodieren, verkleinert auf Anzeigegröße.

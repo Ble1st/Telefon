@@ -12,6 +12,8 @@ object ConnectFeedback {
     private const val TAG = "ConnectFeedback"
     private const val PULSE_MS = 80L
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun onOutgoingConnected(context: Context, id: String) {
         if (!TelefonStore.prefs.value.vibrateOnConnect) return
         try {

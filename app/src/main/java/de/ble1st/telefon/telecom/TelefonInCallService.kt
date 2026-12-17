@@ -141,6 +141,8 @@ class TelefonInCallService : InCallService() {
         }
     }
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     private fun showUi(reason: String) {
         try {
             startActivity(
