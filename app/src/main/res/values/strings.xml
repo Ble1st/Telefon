@@ -102,6 +102,9 @@
     <string name="settings_section_about">Über</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_license">Freie Software unter der GNU GPL v3. Keine Internet-Berechtigung, kein Tracking.</string>
+    <string name="lizenzen_title">Lizenzen</string>
+    <string name="lizenzen_eigene">Lizenz</string>
+    <string name="lizenzen_drittanbieter">Drittanbieter-Hinweise</string>
 
     <string name="settings_section_calls">Anrufe</string>
     <string name="settings_blocked_summary">Gesperrte Nummern klingeln nie – gilt systemweit, auch für SMS</string>
