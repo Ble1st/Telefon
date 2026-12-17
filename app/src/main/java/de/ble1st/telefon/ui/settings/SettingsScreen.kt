@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Message
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FilterAlt
@@ -62,6 +63,7 @@ fun SettingsScreen(
     onOpenBlocked: () -> Unit,
     onOpenScreening: () -> Unit,
     onOpenTemplates: () -> Unit,
+    onOpenLizenzen: () -> Unit,
 ) {
     val context = LocalContext.current
     var status by remember { mutableStateOf<TelecomStatus?>(null) }
@@ -144,6 +146,10 @@ fun SettingsScreen(
                 supportingContent = { Text(stringResource(R.string.settings_license)) },
                 leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
             ) { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) }
+            ListItem(
+                leadingContent = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onOpenLizenzen),
+            ) { Text(stringResource(R.string.lizenzen_title)) }
         }
     }
 }

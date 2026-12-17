@@ -69,6 +69,7 @@ import de.ble1st.telefon.ui.setup.SetupScreen
 import de.ble1st.telefon.ui.blocking.BlockedNumbersScreen
 import de.ble1st.telefon.ui.blocking.ScreeningRulesScreen
 import de.ble1st.telefon.ui.blocking.SmsTemplatesScreen
+import de.ble1st.telefon.ui.settings.LizenzScreen
 import de.ble1st.telefon.ui.settings.SettingsScreen
 
 private val TWO_PANE_MIN_WIDTH = 600.dp
@@ -78,6 +79,7 @@ private object Routes {
     const val CALLLOG = "calllog"
     const val CONTACTS = "contacts"
     const val SETTINGS = "settings"
+    const val LIZENZEN = "lizenzen"
     const val LOGS = "logs"
     const val SETUP = "setup"
     const val BLOCKED = "blocked"
@@ -199,8 +201,10 @@ fun TelefonNavHost(vm: MainViewModel, nav: NavHostController = rememberNavContro
                     onOpenBlocked = { nav.navigate(Routes.BLOCKED) },
                     onOpenScreening = { nav.navigate(Routes.SCREENING) },
                     onOpenTemplates = { nav.navigate(Routes.TEMPLATES) },
+                    onOpenLizenzen = { nav.navigate(Routes.LIZENZEN) },
                 )
             }
+            composable(Routes.LIZENZEN) { LizenzScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.BLOCKED) { BlockedNumbersScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.SCREENING) { ScreeningRulesScreen(onBack = { nav.popBackStack() }, onOpenSetup = openSetup) }
             composable(Routes.TEMPLATES) { SmsTemplatesScreen(onBack = { nav.popBackStack() }) }
