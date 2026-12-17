@@ -22,6 +22,8 @@ object SpecialCodeRunner {
         SpecialCodes.Code.Imei -> imei(context)
     }
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     private fun secret(context: Context, code: String): Outcome = try {
         // Nur als Standard-Dialer erlaubt; das System sendet den Code als Broadcast an die
         // zuständige (System-)App, z. B. 4636 → Testmenü.

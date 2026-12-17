@@ -30,6 +30,8 @@ object TLog {
 
     fun isEnabled(level: LogLevel): Boolean = level.code >= minLevel.code
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun log(level: LogLevel, tag: String, message: String, error: Throwable? = null) {
         if (!isEnabled(level)) return
         val raw = if (error == null) message else "$message\n${error.stackTraceToString().trimEnd()}"

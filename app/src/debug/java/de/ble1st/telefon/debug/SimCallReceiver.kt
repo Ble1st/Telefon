@@ -30,6 +30,8 @@ class SimCallReceiver : BroadcastReceiver() {
         }
     }
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     private fun incoming(context: Context, intent: Intent) {
         val hidden = intent.getBooleanExtra("hidden", false)
         val number = CallerTextSanitizer.sanitizeNumber(intent.getStringExtra("number") ?: DEFAULT_NUMBER)

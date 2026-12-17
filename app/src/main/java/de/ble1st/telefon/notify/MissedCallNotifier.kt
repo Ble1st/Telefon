@@ -28,6 +28,8 @@ import de.ble1st.telefon.log.TLog
 class MissedCallNotifier(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun show(missed: List<CallLogEntry>) {
         if (missed.isEmpty()) {
             cancel()

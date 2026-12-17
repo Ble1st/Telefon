@@ -16,6 +16,8 @@ object ContactLookup {
         context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
     /** Eigener Klingelton des Kontakts zu [number] (Kontakt-Einstellung „Klingelton“), sonst null. */
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun customRingtone(context: Context, number: String): Uri? {
         if (number.isEmpty() || !canRead(context)) return null
         val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))

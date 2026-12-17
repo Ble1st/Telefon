@@ -10,7 +10,7 @@ import java.text.Normalizer
  *
  * Abgewehrt wird vor allem:
  * - **Bidi-Spoofing**: Steuerzeichen wie U+202E (RIGHT-TO-LEFT OVERRIDE) drehen die Darstellung um,
- *   aus "Bank‮knab" wird optisch etwas anderes, als dasteht. Alle Bidi-Steuerzeichen fliegen raus.
+ *   aus "Bank\u202Eknab" wird optisch etwas anderes, als dasteht. Alle Bidi-Steuerzeichen fliegen raus.
  * - **Unsichtbare Zeichen**: Nullbreiten-Leerzeichen, Soft-Hyphen, Tag-Zeichen, BOM – Text, der
  *   gleich aussieht, aber anders ist.
  * - **Überlänge**: begrenzt auf [maxGraphemes] sichtbare Zeichen, damit kein Name die Oberfläche

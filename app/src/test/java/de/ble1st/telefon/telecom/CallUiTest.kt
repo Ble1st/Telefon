@@ -92,14 +92,14 @@ class CallUiTest {
 
     @Test
     fun spoofedNetworkNameIsCleanedAndFlagged() {
-        val ui = CallUi.from(raw(netName = "Pаy‮pal"))
+        val ui = CallUi.from(raw(netName = "Pаy\u202Epal"))
         assertEquals("Pаypal", ui.name)
         assertTrue(ui.nameSuspicious)
     }
 
     @Test
     fun blankNamesBecomeNull() {
-        assertNull(CallUi.from(raw(contact = "  ", netName = "​")).name)
+        assertNull(CallUi.from(raw(contact = "  ", netName = "\u200B")).name)
     }
 
     @Test

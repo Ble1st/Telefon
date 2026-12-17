@@ -26,6 +26,8 @@ object BlockedNumbers {
     data class Entry(val id: Long, val number: String, val e164: String?)
 
     /** Darf dieser Nutzer/diese App überhaupt sperren (Standard-Dialer, Hauptnutzer)? */
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun canBlock(context: Context): Boolean = try {
         BlockedNumberContract.canCurrentUserBlockNumbers(context)
     } catch (t: Throwable) {

@@ -49,6 +49,8 @@ object DialerSearch {
             .toList()
     }
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     private fun contacts(context: Context): List<Entry> = try {
         context.contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
