@@ -32,8 +32,8 @@ class PropertyFuzzTest {
         addAll(("0123456789").map { it.toString() })
         addAll(listOf("+", "*", "#", ",", ";", " ", "-", "/", "(", ")", ".", "=", ":", "@", "%", "\n", "\t", "\r"))
         addAll(listOf("a", "Z", "ä", "ß", "é", "а", "о", "Ω", "中"))
-        addAll(listOf("‮", "‪", "⁦", "‎", "​", "­", "﻿", "‍", "\u0000", "\u001B", "\u0007"))
-        addAll(listOf("😀", "👨‍👩", "\uD800", "\uDC00", "󠁁", ""))
+        addAll(listOf("\u202E", "\u202A", "\u2066", "\u200E", "\u200B", "\u00AD", "\uFEFF", "\u200D", "\u0000", "\u001B", "\u0007"))
+        addAll(listOf("😀", "👨\u200D👩", "\uD800", "\uDC00", "󠁁", ""))
         addAll(listOf("tel:", "sip:", "voicemail:", "00", "+49", "0900", "*#*#", "#*#*", "*#06#"))
     }
 

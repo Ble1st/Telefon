@@ -213,6 +213,8 @@ internal fun addResultText(result: BlockedNumbers.AddResult): Int = when (result
 private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
 /** Datei lesen (höchstens [BlocklistFile.MAX_BYTES]), parsen, gültige Nummern sperren. */
+// Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+@Suppress("TooGenericExceptionCaught")
 private suspend fun importFrom(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
     try {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytes(BlocklistFile.MAX_BYTES + 1) }

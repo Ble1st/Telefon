@@ -18,14 +18,14 @@ class CallerTextSanitizerTest {
 
     @Test
     fun rightToLeftOverrideIsRemoved() {
-        val r = name("Bank‮knab")
+        val r = name("Bank\u202Eknab")
         assertEquals("Bankknab", r.text)
         assertEquals(1, r.removedCount)
     }
 
     @Test
     fun allBidiControlsAndIsolatesAreRemoved() {
-        val controls = "‎‏؜‪‫‬‭‮⁦⁧⁨⁩"
+        val controls = "\u200E\u200F\u061C\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069"
         val r = name("A${controls}B")
         assertEquals("AB", r.text)
         assertEquals(controls.length, r.removedCount)
@@ -34,7 +34,7 @@ class CallerTextSanitizerTest {
     @Test
     fun invisibleCharactersAreRemoved() {
         // Nullbreiten-Leerzeichen, Soft-Hyphen, BOM, Wortverbinder, Tag-Zeichen
-        val r = name("Pa​ul­﻿⁠${String(Character.toChars(0xE0041))}")
+        val r = name("Pa\u200Bul\u00AD\uFEFF⁠${String(Character.toChars(0xE0041))}")
         assertEquals("Paul", r.text)
         assertEquals(5, r.removedCount)
     }
@@ -48,7 +48,7 @@ class CallerTextSanitizerTest {
 
     @Test
     fun zwjEmojiSequenceSurvives() {
-        val family = "👨‍👩‍👧"
+        val family = "👨\u200D👩\u200D👧"
         assertEquals("Familie $family", name("Familie $family").text)
     }
 
@@ -66,7 +66,7 @@ class CallerTextSanitizerTest {
 
     @Test
     fun truncationNeverSplitsAnEmoji() {
-        val family = "👨‍👩‍👧"
+        val family = "👨\u200D👩\u200D👧"
         val r = CallerTextSanitizer.sanitizeName(family.repeat(5), maxGraphemes = 2)
         assertEquals(family.repeat(2) + "…", r.text)
     }
@@ -94,7 +94,7 @@ class CallerTextSanitizerTest {
     fun nullAndEmpty() {
         assertEquals("", CallerTextSanitizer.sanitizeName(null).text)
         assertEquals("", CallerTextSanitizer.sanitizeName("").text)
-        assertEquals("", CallerTextSanitizer.sanitizeName("‮​").text)
+        assertEquals("", CallerTextSanitizer.sanitizeName("\u202E\u200B").text)
     }
 
     @Test
@@ -106,7 +106,7 @@ class CallerTextSanitizerTest {
 
     @Test
     fun numberDropsLettersControlsAndInnerPlus() {
-        assertEquals("+4930", CallerTextSanitizer.sanitizeNumber("+49‮30+abc"))
+        assertEquals("+4930", CallerTextSanitizer.sanitizeNumber("+49\u202E30+abc"))
     }
 
     @Test

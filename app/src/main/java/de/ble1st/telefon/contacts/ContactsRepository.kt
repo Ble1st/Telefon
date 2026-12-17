@@ -42,6 +42,8 @@ object ContactsRepository {
     data class Frequent(val number: String, val name: String?, val photoUri: String?, val lookupUri: String?, val count: Int)
 
     /** Alle Kontakte mit mindestens einer Nummer, alphabetisch. Blockierend (IO). */
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun list(context: Context): List<Contact> {
         if (!ContactLookup.canRead(context)) return emptyList()
         val started = System.nanoTime()

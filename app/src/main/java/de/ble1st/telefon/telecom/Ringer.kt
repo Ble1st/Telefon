@@ -140,6 +140,8 @@ class Ringer(private val context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     private fun playRingtone(uri: Uri) {
         val attributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)

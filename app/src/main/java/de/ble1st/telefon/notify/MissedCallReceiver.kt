@@ -20,6 +20,8 @@ import kotlinx.coroutines.launch
  * Aktualisierung aus.
  */
 class MissedCallReceiver : BroadcastReceiver() {
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != TelecomManager.ACTION_SHOW_MISSED_CALLS_NOTIFICATION) return
         val claimed = intent.getIntExtra(TelecomManager.EXTRA_NOTIFICATION_COUNT, -1)

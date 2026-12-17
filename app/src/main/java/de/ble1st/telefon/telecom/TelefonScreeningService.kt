@@ -36,6 +36,8 @@ class TelefonScreeningService : CallScreeningService() {
 
     override fun onScreenCall(callDetails: Call.Details) {
         val answered = AtomicBoolean(false)
+        // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+        @Suppress("TooGenericExceptionCaught")
         fun respond(decision: Decision) {
             if (!answered.compareAndSet(false, true)) return
             try {

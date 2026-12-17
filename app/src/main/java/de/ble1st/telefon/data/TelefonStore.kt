@@ -56,6 +56,8 @@ object TelefonStore {
     private val _contactSims = MutableStateFlow<Map<String, PhoneAccountHandle>>(emptyMap())
     val contactSims: StateFlow<Map<String, PhoneAccountHandle>> = _contactSims.asStateFlow()
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun start(context: Context) {
         if (!started.compareAndSet(false, true)) return
         appContext = context.applicationContext

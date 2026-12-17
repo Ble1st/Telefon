@@ -47,6 +47,8 @@ object ContactNameCache {
      * Für den Anruf-Filter: Ist [number] ein Kontakt? `null`, wenn das nicht prüfbar ist (keine
      * Berechtigung, Abfrage wirft) – dann greift die Regel „unbekannt“ nicht. Blockierend (IO).
      */
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun isContact(context: Context, number: String): Boolean? {
         if (number.isEmpty() || !ContactLookup.canRead(context)) return null
         val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))

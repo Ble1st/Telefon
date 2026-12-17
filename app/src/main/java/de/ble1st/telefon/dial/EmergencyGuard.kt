@@ -24,6 +24,8 @@ object EmergencyGuard {
      * die Anrufliste (`TelecomManager.isInEmergencyCall` ist nicht öffentlich). Blockierend (IO).
      * Im Zweifel (Anrufliste nicht lesbar) `false` – die Regeln greifen dann nur, wenn eingerichtet.
      */
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun recentEmergencyCall(context: Context): Boolean {
         if (context.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
         val since = System.currentTimeMillis() - EMERGENCY_CALLBACK_WINDOW_MS

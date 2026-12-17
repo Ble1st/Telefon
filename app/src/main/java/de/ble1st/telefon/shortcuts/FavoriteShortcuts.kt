@@ -29,6 +29,8 @@ object FavoriteShortcuts {
     private const val ICON_PX = 192
 
     /** Dynamische Shortcuts an die aktuellen Favoriten anpassen. Favoriten mit mehreren Nummern ohne Standard entfallen. */
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun updateDynamic(context: Context) {
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return
         if (!ContactLookup.canRead(context)) {

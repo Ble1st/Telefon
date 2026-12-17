@@ -4,7 +4,7 @@ Guidance for Claude Code in this repository.
 
 ## Project
 
-Telefon is a personal FOSS **default phone app** (ROLE_DIALER) for Android 15+ (minSdk 35), part of the app suite in sibling folders (`../Nachrichten`, `../Silberling`, …). It is a standalone Gradle project. Plan, phases, decisions and test cards: **`PLAN.md`**, the source of truth. SIP/VoIP (Linphone/Asterisk) is deliberately out of scope for now.
+Telefon is a personal FOSS **default phone app** (ROLE_DIALER) for Android 15+ (minSdk 35), part of the app suite in sibling folders (`../Nachrichten`, `../Silberling`, …). It is a standalone Gradle project. Plan, phases, decisions and test cards: [PLAN.md](PLAN.md), the source of truth. SIP/VoIP (Linphone/Asterisk) is deliberately out of scope for now.
 
 ## Working rules
 

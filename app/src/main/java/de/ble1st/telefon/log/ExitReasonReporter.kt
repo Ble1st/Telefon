@@ -21,6 +21,8 @@ object ExitReasonReporter {
     private const val KEY_LAST_REPORTED = "last_exit_timestamp"
     private const val MAX_TEXT_TRACE_LINES = 400
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun report(context: Context, logDir: File, prefs: SharedPreferences) {
         try {
             reportExits(context, logDir, prefs)

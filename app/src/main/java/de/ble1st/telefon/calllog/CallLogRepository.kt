@@ -39,6 +39,8 @@ object CallLogRepository {
     fun canWrite(context: Context) = granted(context, Manifest.permission.WRITE_CALL_LOG)
 
     /** Die neuesten [limit] Einträge, optional nur einer Art; Namen ohne Cache-Eintrag werden nachgeschlagen. */
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun load(context: Context, limit: Int, onlyType: CallType? = null): List<CallLogEntry> {
         if (!canRead(context)) return emptyList()
         val started = System.nanoTime()

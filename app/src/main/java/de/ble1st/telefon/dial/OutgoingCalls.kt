@@ -32,6 +32,8 @@ object OutgoingCalls {
         data class Failed(val error: Throwable) : Result
     }
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun place(context: Context, request: DialRequest, account: PhoneAccountHandle? = null): Result {
         val uri = when {
             request.voicemail -> Uri.fromParts("voicemail", "", null)

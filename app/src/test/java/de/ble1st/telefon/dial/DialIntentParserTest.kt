@@ -31,7 +31,7 @@ class DialIntentParserTest {
 
     @Test
     fun hostileContentIsSanitized() {
-        assertEquals(DialRequest("0900123"), DialIntentParser.parse(ACTION_VIEW, "tel", "0900‮123<script>"))
+        assertEquals(DialRequest("0900123"), DialIntentParser.parse(ACTION_VIEW, "tel", "0900\u202E123<script>"))
     }
 
     @Test

@@ -16,7 +16,7 @@ class BlocklistFileTest {
 
     @Test
     fun rejectsLettersCodesAndTooShort() {
-        val p = BlocklistFile.parse("Hallo 0170\n*#06#\n12\n‮0170123\n")
+        val p = BlocklistFile.parse("Hallo 0170\n*#06#\n12\n\u202E0170123\n")
         assertTrue(p.numbers.isEmpty())
         assertEquals(4, p.invalidLines)
     }

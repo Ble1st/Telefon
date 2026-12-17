@@ -16,6 +16,8 @@ object LogcatCapture {
     private const val PART_MAX_BYTES = 8L * 1024 * 1024
     private const val MAX_PARTS = 4
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun start(logDir: File, sessionId: String) {
         thread(name = "logcat-capture", isDaemon = true) {
             val pid = Process.myPid()

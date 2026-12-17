@@ -41,6 +41,8 @@ object ContactPhotos {
     fun cached(uri: String): ImageBitmap? = cache.get(uri)
 
     /** Blockierend (IO). null bei fehlendem Foto oder ohne Berechtigung – nie mit URI im Log. */
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun load(context: Context, uri: String, maxPx: Int): ImageBitmap? {
         cache.get(uri)?.let { return it }
         return try {

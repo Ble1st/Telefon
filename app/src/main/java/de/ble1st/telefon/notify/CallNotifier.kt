@@ -41,6 +41,8 @@ class CallNotifier(private val context: Context) {
     /** Ob eingehende Anrufe über Benachrichtigung + Vollbild angezeigt werden können. */
     fun canShowIncomingUi(): Boolean = hasPostPermission() && manager.canUseFullScreenIntent()
 
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun update(calls: List<CallUi>) {
         val primary = calls.firstOrNull { it.state == CallState.RINGING && it.direction == CallDirection.INCOMING }
             ?: calls.firstOrNull { it.state == CallState.ACTIVE && !it.isConferenceChild }

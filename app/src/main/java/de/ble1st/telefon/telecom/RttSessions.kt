@@ -70,6 +70,8 @@ object RttSessions {
     }
 
     /** Zeile senden (auf eigenem Thread – `write` schreibt in eine Pipe und kann blockieren). */
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
     fun send(id: String, text: String) {
         val clean = text.filter { !it.isISOControl() }.take(MAX_SEND_CHARS)
         if (clean.isBlank()) return
